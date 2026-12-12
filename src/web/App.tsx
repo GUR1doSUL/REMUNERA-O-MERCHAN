@@ -90,7 +90,7 @@ export function App() {
             {meses.map((m) => <option value={m}>{titulo(nomeMes(m))} (fechado)</option>)}
           </select>
         </label>
-        <div class="quem"><span>{papelNome} <b>{eu.nome}</b></span><button type="button" class="sair" onClick={sair}>Sair</button></div>
+        <div class="quem"><span>{eu.nome === papelNome ? '' : papelNome + ' '}<b>{eu.nome}</b></span><button type="button" class="sair" onClick={sair}>Sair</button></div>
       </header>
       <nav class="abas" aria-label="Seções">
         {abas.map(([t, n]) => (
