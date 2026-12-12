@@ -3,7 +3,7 @@ import { api, dataBr, ErroApi, titulo } from '../../util.ts';
 import { aviso, Dialogo, Tabela } from '../../comp.tsx';
 import type { Ctx } from './AdminArea.tsx';
 
-type U = { id: number; nome: string; papel: string; sup: string | null; ativo: number; criado_em: string; ultimo_acesso: string | null };
+type U = { id: number; nome: string; papel: string; sup: string | null; ativo: number; criado_em: string; ultimo_acesso: string | null; senha: string | null };
 const PAPEL: Record<string, string> = { supervisor: 'Supervisor', gerente: 'Gerente', admin: 'Administrador' };
 
 export function Usuarios({ ctx }: { ctx: Ctx }) {
@@ -11,6 +11,7 @@ export function Usuarios({ ctx }: { ctx: Ctx }) {
   const [novo, setNovo] = useState(false);
   const [senha, setSenha] = useState<{ nome: string; senha: string } | null>(null);
   const [minha, setMinha] = useState(false);
+  const [verSenhas, setVerSenhas] = useState(false);
   const carregar = () => api<{ usuarios: U[] }>('/admin/usuarios').then((r) => setLista(r.usuarios));
   useEffect(() => { carregar(); }, []);
   const sups = ctx.painel?.sups || [];
@@ -29,15 +30,18 @@ export function Usuarios({ ctx }: { ctx: Ctx }) {
   return (
     <>
       <div class="linha-titulo">
-        <div><h1>Usuários</h1><p class="sub">Supervisores e gerência entram escolhendo o nome na lista e digitando a senha. A senha é gerada pelo site e aparece uma vez só; dá para gerar outra quando quiser.</p></div>
-        <div class="acoes" style={{ margin: 0 }}><button type="button" class="btn" onClick={() => setNovo(true)}>+ Novo usuário</button><button type="button" class="btn sec" onClick={() => setMinha(true)}>Trocar minha senha</button></div>
+        <div><h1>Usuários</h1><p class="sub">Supervisores e gerência entram escolhendo o nome na lista e digitando a senha. A senha é gerada pelo site e fica guardada criptografada: use "Mostrar senhas" para consultar e passar de novo a quem esquecer.</p></div>
+        <div class="acoes" style={{ margin: 0 }}><button type="button" class="btn" onClick={() => setNovo(true)}>+ Novo usuário</button><button type="button" class="btn sec" onClick={() => setVerSenhas(!verSenhas)}>{verSenhas ? 'Esconder senhas' : 'Mostrar senhas'}</button><button type="button" class="btn sec" onClick={() => setMinha(true)}>Trocar minha senha</button></div>
       </div>
       {semLogin.length > 0 && <div class="aviso">Supervisores da carteira ainda sem login: {semLogin.map((s) => titulo(s.nome)).join(', ')}.</div>}
-      <Tabela cab={['Nome', 'Perfil', 'Último acesso', '']}>
+      <Tabela cab={['Nome', 'Perfil', 'Senha', 'Último acesso', '']}>
         {lista.map((u) => (
           <tr style={u.ativo ? undefined : { opacity: .5 }}>
             <td><b>{u.nome}</b>{u.sup && supNome.get(u.sup) && titulo(supNome.get(u.sup)!) !== u.nome ? <><br /><span class="muted">equipe de {titulo(supNome.get(u.sup)!)}</span></> : null}</td>
             <td>{PAPEL[u.papel]}{u.ativo ? '' : ' · desativado'}</td>
+            <td>{u.papel === 'admin' ? <span class="muted">só você sabe</span> : u.senha ? (verSenhas
+              ? <span style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}><code style={{ fontSize: '15px', fontWeight: 700 }}>{u.senha}</code><button type="button" class="lnk" onClick={() => navigator.clipboard?.writeText(u.senha!).then(() => aviso('Senha copiada.')).catch(() => aviso('Não consegui copiar.'))}>Copiar</button></span>
+              : <span class="muted">••••••••</span>) : <span class="muted">gere uma nova para ver aqui</span>}</td>
             <td>{u.ultimo_acesso ? dataBr(u.ultimo_acesso) : 'nunca entrou'}</td>
             <td>{u.papel !== 'admin' && <><button type="button" class="lnk" onClick={() => gerar(u)}>Gerar nova senha</button><button type="button" class="lnk ver" onClick={() => ativo(u)}>{u.ativo ? 'Desativar' : 'Reativar'}</button></>}</td>
           </tr>
@@ -49,7 +53,7 @@ export function Usuarios({ ctx }: { ctx: Ctx }) {
       <Dialogo aberto={!!senha} fechar={() => setSenha(null)}>
         {senha && <>
           <h2>Senha de {senha.nome}</h2>
-          <p style={{ margin: 0 }}>Anote ou copie agora: ela não aparece de novo. Passe para a pessoa por um canal seguro.</p>
+          <p style={{ margin: 0 }}>Passe para a pessoa por um canal seguro. Você pode consultar de novo depois em "Mostrar senhas".</p>
           <div class="senha">{senha.senha}</div>
           <div class="fim">
             <button type="button" class="btn sec" onClick={() => navigator.clipboard?.writeText(senha.senha).then(() => aviso('Senha copiada.')).catch(() => aviso('Não consegui copiar; anote a senha.'))}>Copiar</button>
