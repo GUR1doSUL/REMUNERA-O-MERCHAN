@@ -99,3 +99,11 @@ test('leitura de números, datas e marcas', () => {
   assert.equal(marcas(''), null);
   assert.equal(configPadrao().industrias.length, 25);
 });
+
+test('ano do objetivo pelo nome do mês fica perto de hoje (virada do ano)', async () => {
+  const { anoDoMes } = await import('../src/shared/leitor/bases.ts');
+  assert.equal(anoDoMes(11, '', new Date(2026, 11, 12)), 2026); // dezembro subido em dezembro
+  assert.equal(anoDoMes(0, '', new Date(2026, 11, 20)), 2027);  // janeiro subido em dezembro
+  assert.equal(anoDoMes(11, '', new Date(2027, 0, 3)), 2026);   // dezembro subido em janeiro
+  assert.equal(anoDoMes(10, '', new Date(2026, 11, 12)), 2026); // novembro subido em dezembro
+});

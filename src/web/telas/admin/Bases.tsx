@@ -33,14 +33,13 @@ export function Bases({ ctx }: { ctx: Ctx }) {
         <div class="card"><div class="hd"><span>Objetivo</span></div><b>{dados.objetivo ? titulo(nomeMes(dados.objetivo.mes)) : '—'}</b><small>{dados.objetivo ? <>{dados.objetivo.coluna} · enviado em {dataBr(dados.objetivo.enviadoEm)} · {Object.keys(dados.objetivo.v).length} clientes guardados</> : 'ainda não enviado'}</small></div>
         <div class="card"><div class="hd"><span>Centrais</span></div><b>{dados.config.centrais.length}</b><small>{dados.config.centrais.reduce((a, c) => a + c.lojas.length, 0)} lojas vinculadas · editar na aba Centrais</small></div>
       </div>
-      {dados.vendas && dados.objetivo && dados.vendas.mes !== dados.objetivo.mes && <div class="aviso">Atenção: as vendas são de {nomeMes(dados.vendas.mes)} e o objetivo é de {nomeMes(dados.objetivo.mes)}.</div>}
+      {dados.vendas && dados.objetivo && dados.vendas.mes !== dados.objetivo.mes && <div class="aviso">Atenção: as vendas são de {nomeMes(dados.vendas.mes)} e o objetivo é de {nomeMes(dados.objetivo.mes)}. Suba as duas bases do mesmo mês.</div>}
       <div class="up">
         <CartaoRoteiro ctx={ctx} />
         <CartaoValores ctx={ctx} tipo="vendas" />
         <CartaoValores ctx={ctx} tipo="objetivo" />
       </div>
       <Versoes ctx={ctx} />
-      <FecharMes ctx={ctx} />
     </>
   );
 }
@@ -178,6 +177,12 @@ function CartaoValores({ ctx, tipo }: { ctx: Ctx; tipo: 'vendas' | 'objetivo' })
       </>}
       {erro && <div class="erro" style={{ margin: 0 }}>{erro}</div>}
       {lido && <>
+        {(() => {
+          const outro = tipo === 'vendas' ? dados.objetivo : dados.vendas;
+          return outro && lido.base.mes && outro.mes !== lido.base.mes
+            ? <div class="aviso" style={{ margin: 0 }}>{tipo === 'vendas' ? 'O objetivo guardado' : 'As vendas guardadas'} {tipo === 'vendas' ? 'é' : 'são'} de {nomeMes(outro.mes)}. Suba também {tipo === 'vendas' ? 'o objetivo' : 'as vendas'} de {nomeMes(lido.base.mes)} para o painel ficar todo no mesmo mês.</div>
+            : null;
+        })()}
         <div class="imp" style={{ marginTop: 0 }}>
           <span>Mês <b>{nomeMes(lido.base.mes) || '?'}</b></span>
           {lido.base.ate && <span>até <b>{dataBr(lido.base.ate)}</b></span>}
@@ -217,24 +222,6 @@ function Versoes({ ctx }: { ctx: Ctx }) {
           </tr>
         ))}
       </Tabela>} />
-    </section>
-  );
-}
-
-function FecharMes({ ctx }: { ctx: Ctx }) {
-  const mes = ctx.dados.vendas?.mes || ctx.dados.objetivo?.mes || '';
-  const [ok, setOk] = useState(false);
-  if (!mes) return null;
-  const fechar = async () => {
-    try { await api('/admin/fechar-mes', { corpo: { mes } }); aviso(`${titulo(nomeMes(mes))} guardado. Ele aparece no seletor de mês do topo.`); setOk(true); await ctx.recarregar(); }
-    catch (e) { aviso(e instanceof ErroApi ? e.message : 'Não consegui fechar o mês.'); }
-  };
-  const jaFechado = ctx.dados.meses.includes(mes);
-  return (
-    <section class="bloco">
-      <h2>Fechar o mês</h2>
-      <p class="nota" style={{ marginTop: 0 }}>Guarda uma foto dos painéis de {nomeMes(mes)} como estão agora, para consulta depois pelo seletor de mês. A carteira e as bases continuam valendo para o mês seguinte.{jaFechado ? ' Este mês já foi fechado; fechar de novo substitui a foto.' : ''}</p>
-      <button type="button" class="btn sec" disabled={ok} onClick={fechar}>{jaFechado ? 'Atualizar a foto de ' : 'Fechar '}{nomeMes(mes)}</button>
     </section>
   );
 }

@@ -146,6 +146,18 @@ export async function lerVendas(arquivo: Arquivo, manter: Set<string>, onProg?: 
   return { base, catalogo: [...catalogo.values()] };
 }
 
+/**
+ * Ano de um mês que só vem pelo nome (vl_objetivo_janeiro): o mais perto de hoje.
+ * Assim o objetivo de janeiro subido em dezembro, ou o de dezembro subido em janeiro, fica com o ano certo.
+ */
+export function anoDoMes(mi: number, _ref = '', hoje = new Date()): number {
+  let ano = hoje.getFullYear();
+  const dif = mi - hoje.getMonth();
+  if (dif > 6) ano--;
+  if (dif < -6) ano++;
+  return ano;
+}
+
 /** Objetivo: usa a coluna vl_objetivo_<mês>. Se houver várias, prefere a do mês informado. */
 export async function lerObjetivo(arquivo: Arquivo, manter: Set<string>, mesPreferido: string, onProg?: Prog) {
   let iCnpj = -1, iInd = -1, iNome = -1, iVal = -1, iCli = -1, iNomeCli = -1, iCid = -1, coluna = '';
@@ -184,7 +196,7 @@ export async function lerObjetivo(arquivo: Arquivo, manter: Set<string>, mesPref
   });
   const nomeMes = coluna.replace('vl_objetivo_', '');
   const mi = MESES.indexOf(normTitulo(nomeMes));
-  const ano = mesPreferido ? mesPreferido.slice(0, 4) : String(new Date().getFullYear());
+  const ano = String(anoDoMes(mi, mesPreferido));
   const base: BaseValores = {
     tipo: 'objetivo', mes: mi >= 0 ? `${ano}-${String(mi + 1).padStart(2, '0')}` : mesPreferido, arquivo: arquivo.name || '',
     enviadoEm: new Date().toISOString(), linhasLidas: r.linhas, coluna, nomes, v,
