@@ -73,7 +73,7 @@ function Instalar({ pronto }: { pronto: () => void }) {
         <p class="sub">Crie o login do administrador. Isso só aparece uma vez.</p>
         <label class="fld">Chave de instalação<input type="password" value={chave} onInput={(e) => setChave((e.target as HTMLInputElement).value)} /></label>
         <label class="fld">Seu nome<input type="text" value={nome} onInput={(e) => setNome((e.target as HTMLInputElement).value)} /></label>
-        <label class="fld">Senha (mínimo 10 caracteres)<input type="password" autoComplete="new-password" value={senha} onInput={(e) => setSenha((e.target as HTMLInputElement).value)} /></label>
+        <label class="fld">Senha (mínimo 8 caracteres)<input type="password" autoComplete="new-password" value={senha} onInput={(e) => setSenha((e.target as HTMLInputElement).value)} /></label>
         {erro && <div class="erro" style={{ margin: 0 }}>{erro}</div>}
         <button class="btn" type="submit">Criar administrador</button>
       </form>

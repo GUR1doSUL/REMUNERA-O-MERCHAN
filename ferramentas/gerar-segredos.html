@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Segredos do site Merchan</title>
+<meta name="claude:search" content="Gerador de segredos aleatórios para configurar o site Merchan na Cloudflare. Cria dois valores no próprio navegador, com botões de copiar, sem enviar nada pela internet. Página simples em branco e laranja.">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#333;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:#f36f32;color:#fff;padding:22px max(5vw,16px)}
+header h1{margin:0;font-size:clamp(24px,3vw,32px);line-height:1.1}
+header p{margin:6px 0 0;opacity:.92}
+main{max-width:860px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:flex;flex-direction:column;gap:16px}
+.cx{border:1px solid #e8e8e8;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.cx h2{margin:0;font-size:18px}
+.nome{font-family:ui-monospace,Consolas,monospace;background:#fff1e9;color:#e2611f;padding:2px 8px;border-radius:6px;font-weight:700}
+.val{font-family:ui-monospace,Consolas,monospace;font-size:15px;background:#f6f6f6;border-radius:10px;padding:12px;overflow-wrap:anywhere;user-select:all}
+.linha{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:10px 16px;min-height:44px;cursor:pointer;background:#e2611f;color:#fff}
+button.sec{background:#f6f6f6;color:#333}
+button:focus-visible{outline:3px solid #f36f32;outline-offset:2px}
+ol{margin:0;padding-left:20px}
+.nota{font-size:14px;color:#6d6f71}
+.ok{color:#12845a;font-weight:700;font-size:14px;min-height:20px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Segredos do site Merchan</h1>
+  <p>Os valores são criados aqui no seu navegador. Nada é enviado pela internet nem guardado nesta página.</p>
+</header>
+<main>
+  <div class="cx">
+    <h2><span class="nome">SEGREDO_SENHAS</span></h2>
+    <p class="nota" style="margin:0">Protege as senhas de todos. Você não precisa digitar nunca, mas não troque depois de configurado.</p>
+    <div class="val" id="v1"></div>
+    <div class="linha"><button type="button" data-c="v1">Copiar</button></div>
+    <div class="ok" id="o1" role="status"></div>
+  </div>
+  <div class="cx">
+    <h2><span class="nome">CHAVE_INSTALACAO</span></h2>
+    <p class="nota" style="margin:0">Você digita uma única vez, na tela "Primeiro acesso" do site, para criar o seu login de administrador. Copie e guarde até usar.</p>
+    <div class="val" id="v2"></div>
+    <div class="linha"><button type="button" data-c="v2">Copiar</button></div>
+    <div class="ok" id="o2" role="status"></div>
+  </div>
+  <div class="cx">
+    <h2>Onde colar</h2>
+    <ol>
+      <li>Cloudflare → Workers &amp; Pages → <b>merchan</b> → <b>Settings</b> → <b>Variables and Secrets</b> → <b>+ Add</b>.</li>
+      <li>Type: <b>Secret</b>. Variable name: o nome em laranja acima. Value: o valor copiado.</li>
+      <li>Faça o mesmo com o segundo e clique em <b>Deploy</b>.</li>
+      <li>Abra https://merchan.mix-campo.workers.dev e use a <b>CHAVE_INSTALACAO</b> no Primeiro acesso.</li>
+    </ol>
+    <div class="linha"><button type="button" class="sec" id="novo">Gerar outros valores</button></div>
+    <p class="nota" style="margin:0">Se recarregar ou gerar de novo, os valores mudam. Use os que você colou na Cloudflare.</p>
+  </div>
+</main>
+<script>
+{
+  const gerar = () => {
+    const b = new Uint8Array(32);
+    crypto.getRandomValues(b);
+    return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  };
+  const preencher = () => {
+    document.getElementById('v1').textContent = gerar();
+    document.getElementById('v2').textContent = gerar();
+    document.getElementById('o1').textContent = '';
+    document.getElementById('o2').textContent = '';
+  };
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-c]');
+    if (!b) return;
+    const id = b.dataset.c;
+    const ok = document.getElementById(id === 'v1' ? 'o1' : 'o2');
+    try { await navigator.clipboard.writeText(document.getElementById(id).textContent); ok.textContent = 'Copiado.'; }
+    catch { ok.textContent = 'Não consegui copiar: selecione o texto e copie com Ctrl+C.'; }
+  });
+  document.getElementById('novo').addEventListener('click', preencher);
+  preencher();
+}
+</script>
+</body>
+</html>

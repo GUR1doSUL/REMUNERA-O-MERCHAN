@@ -101,7 +101,7 @@ function MinhaSenha({ fechar }: { fechar: () => void }) {
     <form onSubmit={enviar} style={{ display: 'contents' }}>
       <h2>Trocar minha senha</h2>
       <label class="fld">Senha atual<input type="password" autoComplete="current-password" value={atual} onInput={(e) => setAtual((e.target as HTMLInputElement).value)} /></label>
-      <label class="fld">Nova senha (mínimo 10 caracteres)<input type="password" autoComplete="new-password" value={nova} onInput={(e) => setNova((e.target as HTMLInputElement).value)} /></label>
+      <label class="fld">Nova senha (mínimo 8 caracteres)<input type="password" autoComplete="new-password" value={nova} onInput={(e) => setNova((e.target as HTMLInputElement).value)} /></label>
       {erro && <div class="erro" style={{ margin: 0 }}>{erro}</div>}
       <div class="fim"><button type="button" class="btn sec" onClick={fechar}>Voltar</button><button type="submit" class="btn">Trocar</button></div>
     </form>
