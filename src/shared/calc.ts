@@ -143,6 +143,7 @@ export function calcular(pares: Par[], config: Config, vendas: BaseValores | nul
         p.r[ind] = (p.r[ind] || 0) + pr;
         p.ro += po; p.rr += pr;
         p.central = c.nome;
+        p.centralCod = c.cod;
       }
       dO += ob; dR += rv;
     }
