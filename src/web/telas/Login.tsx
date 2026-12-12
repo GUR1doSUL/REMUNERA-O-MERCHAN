@@ -1,0 +1,82 @@
+import { useState } from 'preact/hooks';
+import { api, ErroApi } from '../util.ts';
+
+export type Inicio = { precisaInstalar: boolean; usuarios: { id: number; nome: string; papel: string }[] };
+
+const GRUPO: Record<string, string> = { supervisor: 'Supervisores', gerente: 'Gerência', admin: 'Administrador' };
+
+export function Login({ inicio, entrou, recarregar }: { inicio: Inicio; entrou: () => void; recarregar: () => void }) {
+  const lembrado = (() => { try { return localStorage.getItem('ultimo-usuario') || ''; } catch { return ''; } })();
+  const [id, setId] = useState(inicio.usuarios.some((u) => String(u.id) === lembrado) ? lembrado : '');
+  const [senha, setSenha] = useState('');
+  const [erro, setErro] = useState('');
+  const [enviando, setEnviando] = useState(false);
+
+  if (inicio.precisaInstalar) return <Instalar pronto={recarregar} />;
+
+  const grupos = ['supervisor', 'gerente', 'admin'].map((p) => [p, inicio.usuarios.filter((u) => u.papel === p)] as const).filter(([, l]) => l.length);
+
+  const enviar = async (e: Event) => {
+    e.preventDefault();
+    if (!id) { setErro('Escolha o seu nome na lista.'); return; }
+    setEnviando(true); setErro('');
+    try {
+      await api('/entrar', { corpo: { id: Number(id), senha } });
+      try { localStorage.setItem('ultimo-usuario', id); } catch { /* */ }
+      entrou();
+    } catch (er) {
+      setErro(er instanceof ErroApi ? er.message : 'Não consegui entrar. Tente de novo.');
+    } finally { setEnviando(false); }
+  };
+
+  return (
+    <div class="login">
+      <form onSubmit={enviar}>
+        <img src="/oniz-logo.webp" alt="Oniz Distribuidora" />
+        <h1>Merchan</h1>
+        <p class="sub">Acompanhamento de promotores</p>
+        <label class="fld">Seu nome
+          <select id="usuario" value={id} onChange={(e) => setId((e.target as HTMLSelectElement).value)}>
+            <option value="">Escolha na lista…</option>
+            {grupos.map(([p, l]) => <optgroup label={GRUPO[p]}>{l.map((u) => <option value={String(u.id)}>{u.nome}</option>)}</optgroup>)}
+          </select>
+        </label>
+        <label class="fld">Senha
+          <input id="senha" type="password" autoComplete="current-password" value={senha} onInput={(e) => setSenha((e.target as HTMLInputElement).value)} />
+        </label>
+        {erro && <div class="erro" role="alert" style={{ margin: 0 }}>{erro}</div>}
+        <button class="btn" type="submit" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
+        <p class="nota" style={{ margin: 0, textAlign: 'center' }}>Você fica conectado por 30 dias neste aparelho. Esqueceu a senha? Fale com o Bruno.</p>
+      </form>
+    </div>
+  );
+}
+
+function Instalar({ pronto }: { pronto: () => void }) {
+  const [chave, setChave] = useState('');
+  const [nome, setNome] = useState('Bruno');
+  const [senha, setSenha] = useState('');
+  const [erro, setErro] = useState('');
+  const enviar = async (e: Event) => {
+    e.preventDefault();
+    setErro('');
+    try {
+      await api('/instalar', { corpo: { chave, nome, senha } });
+      pronto();
+    } catch (er) { setErro(er instanceof ErroApi ? er.message : 'Não consegui criar o administrador.'); }
+  };
+  return (
+    <div class="login">
+      <form onSubmit={enviar}>
+        <img src="/oniz-logo.webp" alt="Oniz Distribuidora" />
+        <h1>Primeiro acesso</h1>
+        <p class="sub">Crie o login do administrador. Isso só aparece uma vez.</p>
+        <label class="fld">Chave de instalação<input type="password" value={chave} onInput={(e) => setChave((e.target as HTMLInputElement).value)} /></label>
+        <label class="fld">Seu nome<input type="text" value={nome} onInput={(e) => setNome((e.target as HTMLInputElement).value)} /></label>
+        <label class="fld">Senha (mínimo 10 caracteres)<input type="password" autoComplete="new-password" value={senha} onInput={(e) => setSenha((e.target as HTMLInputElement).value)} /></label>
+        {erro && <div class="erro" style={{ margin: 0 }}>{erro}</div>}
+        <button class="btn" type="submit">Criar administrador</button>
+      </form>
+    </div>
+  );
+}
