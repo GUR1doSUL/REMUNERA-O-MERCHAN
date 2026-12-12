@@ -64,10 +64,10 @@ export function Usuarios({ ctx }: { ctx: Ctx }) {
             <td><b>{u.nome}</b>{u.sup && supNome.get(u.sup) && titulo(supNome.get(u.sup)!) !== u.nome ? <><br /><span class="muted">equipe de {titulo(supNome.get(u.sup)!)}</span></> : null}</td>
             <td>{PAPEL[u.papel]}{u.ativo ? '' : ' · desativado'}</td>
             <td>{u.papel === 'admin' ? <span class="muted">só você sabe</span> : u.senha ? (verSenhas
-              ? <span style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}><code style={{ fontSize: '15px', fontWeight: 700 }}>{u.senha}</code><button type="button" class="lnk" onClick={() => navigator.clipboard?.writeText(u.senha!).then(() => aviso('Senha copiada.')).catch(() => aviso('Não consegui copiar.'))}>Copiar</button></span>
+              ? <span style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}><code class="senha-tab">{u.senha}</code><button type="button" class="mini-btn" onClick={() => navigator.clipboard?.writeText(u.senha!).then(() => aviso('Senha copiada.')).catch(() => aviso('Não consegui copiar.'))}>Copiar</button></span>
               : <span class="muted">••••••••</span>) : <span class="muted">gere uma nova para ver aqui</span>}</td>
             <td>{u.ultimo_acesso ? dataBr(u.ultimo_acesso) : 'nunca entrou'}</td>
-            <td>{u.papel !== 'admin' && <><button type="button" class="lnk" onClick={() => setDefinir(u)}>Definir senha</button><button type="button" class="lnk" onClick={() => gerar(u)}>Gerar nova senha</button><button type="button" class="lnk ver" onClick={() => ativo(u)}>{u.ativo ? 'Desativar' : 'Reativar'}</button></>}</td>
+            <td>{u.papel !== 'admin' && <span class="acoes-linha"><button type="button" class="mini-btn" onClick={() => setDefinir(u)}>Definir senha</button><button type="button" class="mini-btn" onClick={() => gerar(u)}>Gerar nova senha</button><button type="button" class="mini-btn perigo" onClick={() => ativo(u)}>{u.ativo ? 'Desativar' : 'Reativar'}</button></span>}</td>
           </tr>
         ))}
       </Tabela>
