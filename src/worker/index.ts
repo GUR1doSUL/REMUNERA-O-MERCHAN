@@ -176,7 +176,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       return erro('Chave de instalação incorreta.', 403);
     }
     b.senha = (b.senha || '').trim();
-    if (!b.nome?.trim() || b.senha.length < 10) return erro('Informe o nome e uma senha com pelo menos 10 caracteres.');
+    if (!b.nome?.trim() || b.senha.length < 8) return erro('Informe o nome e uma senha com pelo menos 8 caracteres.');
     const salt = aleatorio(16);
     await env.DB.prepare(`INSERT INTO usuarios (nome, papel, sup, salt, hash, criado_em) VALUES (?, 'admin', NULL, ?, ?, ?)`)
       .bind(b.nome.trim(), salt, await hashSenha(env, salt, b.senha), agoraIso()).run();
@@ -362,7 +362,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     b.atual = (b.atual || '').trim(); b.nova = (b.nova || '').trim();
     const u = await env.DB.prepare(`SELECT salt, hash FROM usuarios WHERE id = ?`).bind(eu.id).first<{ salt: string; hash: string }>();
     if (!u || !iguais(await hashSenha(env, u.salt, b.atual || ''), u.hash)) return erro('Senha atual incorreta.', 403);
-    if ((b.nova || '').length < 10) return erro('A nova senha precisa ter pelo menos 10 caracteres.');
+    if ((b.nova || '').length < 8) return erro('A nova senha precisa ter pelo menos 8 caracteres.');
     const salt = aleatorio(16);
     await env.DB.prepare(`UPDATE usuarios SET salt = ?, hash = ? WHERE id = ?`).bind(salt, await hashSenha(env, salt, b.nova), eu.id).run();
     return json({ ok: true });
