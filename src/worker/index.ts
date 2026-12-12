@@ -35,6 +35,10 @@ let esquemaPronto = false;
 async function garantirEsquema(db: D1Database) {
   if (esquemaPronto) return;
   await db.batch(ESQUEMA.map((s) => db.prepare(s)));
+  // colunas acrescentadas depois da primeira versão (ignora se já existem)
+  for (const alt of ['ALTER TABLE usuarios ADD COLUMN senha_cifrada TEXT']) {
+    try { await db.prepare(alt).run(); } catch { /* coluna já existe */ }
+  }
   esquemaPronto = true;
 }
 
@@ -75,6 +79,28 @@ function gerarSenha() {
   let s = '';
   for (let i = 0; i < 4; i++) s += SILABAS[b[i] % SILABAS.length];
   return s + String(b[4] % 10) + String(b[5] % 10);
+}
+
+// Cópia criptografada (AES-GCM) das senhas geradas pelo site, para o administrador consultar.
+// A chave vem do segredo SEGREDO_SENHAS; a senha do administrador nunca é guardada assim.
+async function chaveCofre(env: Env) {
+  const k = await crypto.subtle.digest('SHA-256', enc.encode(`cofre:${env.SEGREDO_SENHAS}`));
+  return crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
+const deb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function cifrar(env: Env, senha: string) {
+  const iv = new Uint8Array(12);
+  crypto.getRandomValues(iv);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await chaveCofre(env), enc.encode(senha)));
+  const out = new Uint8Array(12 + ct.length);
+  out.set(iv); out.set(ct, 12);
+  return b64(out);
+}
+async function decifrar(env: Env, v: string) {
+  const b = deb64(v);
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, await chaveCofre(env), b.subarray(12));
+  return new TextDecoder().decode(pt);
 }
 
 async function hashSenha(env: Env, salt: string, senha: string) {
@@ -317,8 +343,17 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   }
 
   if (a === '/usuarios' && metodo === 'GET') {
-    const { results } = await env.DB.prepare(`SELECT id, nome, papel, sup, ativo, criado_em, ultimo_acesso FROM usuarios ORDER BY papel, nome`).all();
-    return json({ usuarios: results });
+    const { results } = await env.DB.prepare(`SELECT id, nome, papel, sup, ativo, criado_em, ultimo_acesso, senha_cifrada FROM usuarios ORDER BY papel, nome`).all<Record<string, unknown>>();
+    const usuarios = [];
+    for (const r of results) {
+      let senha: string | null = null;
+      if (r.senha_cifrada && r.papel !== 'admin') {
+        try { senha = await decifrar(env, String(r.senha_cifrada)); } catch { senha = null; }
+      }
+      const { senha_cifrada: _x, ...resto } = r;
+      usuarios.push({ ...resto, senha });
+    }
+    return json({ usuarios });
   }
   if (a === '/usuarios' && metodo === 'POST') {
     const b = await req.json<{ nome: string; papel: string; sup?: string }>();
@@ -329,8 +364,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const senha = gerarSenha();
     const salt = aleatorio(16);
     try {
-      await env.DB.prepare(`INSERT INTO usuarios (nome, papel, sup, salt, hash, criado_em) VALUES (?, ?, ?, ?, ?, ?)`)
-        .bind(nome, b.papel, b.papel === 'supervisor' ? String(b.sup) : null, salt, await hashSenha(env, salt, senha), agoraIso()).run();
+      await env.DB.prepare(`INSERT INTO usuarios (nome, papel, sup, salt, hash, criado_em, senha_cifrada) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+        .bind(nome, b.papel, b.papel === 'supervisor' ? String(b.sup) : null, salt, await hashSenha(env, salt, senha), agoraIso(), b.papel === 'admin' ? null : await cifrar(env, senha)).run();
     } catch {
       return erro('Já existe um usuário com esse nome.', 409);
     }
@@ -341,7 +376,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const id = Number(mSenha[1]);
     const senha = gerarSenha();
     const salt = aleatorio(16);
-    const r = await env.DB.prepare(`UPDATE usuarios SET salt = ?, hash = ? WHERE id = ? AND papel != 'admin'`).bind(salt, await hashSenha(env, salt, senha), id).run();
+    const r = await env.DB.prepare(`UPDATE usuarios SET salt = ?, hash = ?, senha_cifrada = ? WHERE id = ? AND papel != 'admin'`).bind(salt, await hashSenha(env, salt, senha), await cifrar(env, senha), id).run();
     if (!r.meta.changes) return erro('Usuário não encontrado.', 404);
     await env.DB.prepare(`DELETE FROM sessoes WHERE usuario_id = ?`).bind(id).run();
     return json({ ok: true, senha });
