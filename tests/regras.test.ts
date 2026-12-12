@@ -42,6 +42,9 @@ test('central fica com zero e divide por indústria entre as lojas que atendem',
   assert.equal(t('4'), 100);
   assert.equal(r.pend.naoDistribuido.length, 0);
   assert.equal(r.centrais[0].oDistr, 400);
+  const loja = r.pares.find((p) => p.rv === '2')!;
+  assert.equal(loja.centralCod, '1', 'a loja sabe de qual central vem o rateio');
+  assert.equal(loja.central, 'CENTRAL');
 });
 
 test('valor de central sem loja elegível vira pendência', () => {

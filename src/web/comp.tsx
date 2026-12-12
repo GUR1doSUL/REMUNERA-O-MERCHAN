@@ -1,7 +1,8 @@
 // Componentes pequenos reaproveitados nas telas.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { corPct, pf } from './util.ts';
+import { corPct, pf, titulo } from './util.ts';
+import type { ParCalc } from '../shared/tipos.ts';
 
 export const Pill = ({ p }: { p: number }) => (
   <span class="pill" style={{ background: `color-mix(in srgb,${corPct(p)} 14%,transparent)`, color: corPct(p) }}>{pf(p)}</span>
@@ -128,4 +129,11 @@ export function Arquivo({ aceita, multiplo, nomes, escolher, texto = 'Escolher a
 export function Paginado<T>({ lista, chave = '', nome, render }: { lista: T[]; chave?: unknown; nome: string; render: (itens: T[]) => ComponentChildren }) {
   const pg = usePaginas(lista, chave);
   return <>{render(pg.itens)}<Paginacao pg={pg} nome={nome} /></>;
+}
+
+/** "recebe rateio da central 14355 · Cooperativa" (o nome inteiro aparece ao passar o mouse). */
+export function TagCentral({ p }: { p: ParCalc }) {
+  if (!p.ro && !p.rr) return null;
+  const primeiro = titulo((p.central || '').trim().split(/\s+/)[0] || '');
+  return <span class="tag or" title={p.central ? `Central ${p.centralCod || ''} ${p.central}`.trim() : undefined}>recebe rateio da central {p.centralCod ? `${p.centralCod} · ` : ''}{primeiro}</span>;
 }

@@ -74,6 +74,7 @@ export type ParCalc = Par & {
   rr: number;
   rede: string;
   central?: string; // nome da central de origem do rateio
+  centralCod?: string; // código de cliente da central de origem do rateio
 };
 
 export type Pendencias = {
@@ -127,4 +128,4 @@ export type Pedido = {
 export type Papel = 'admin' | 'gerente' | 'supervisor';
 export type Eu = { id: number; nome: string; papel: Papel; sup: string | null };
 
-export const FORMATO_PAINEL = 1;
+export const FORMATO_PAINEL = 2;

@@ -3,7 +3,7 @@ import type { DadosPedido, Eu, ItemCatalogo, Painel, ParCalc } from '../../share
 import { resumoPedido, validarPedido } from '../../shared/carteira.ts';
 import { agrupar, estimarPedido, somaPar } from '../dados.ts';
 import { api, apiCache, ErroApi, pf, titulo } from '../util.ts';
-import { aviso, Carregando, Dialogo, Paginacao, Pill, Tabela, usePaginas } from '../comp.tsx';
+import { aviso, Carregando, Dialogo, Paginacao, Pill, Tabela, TagCentral, usePaginas } from '../comp.tsx';
 
 type Acao = { tipo: 'incluir' } | { tipo: 'retirar' | 'transferir' | 'industrias'; par: ParCalc } | null;
 
@@ -72,7 +72,7 @@ function Conteudo({ eu, painel }: { eu: Eu; painel: Painel }) {
               const aberto = abertos.has(p.cod);
               return (
                 <tr>
-                  <td><b>{p.nome}</b><br /><span class="muted">{p.cod} · {p.cid}</span></td>
+                  <td><b>{p.nome}</b><br /><span class="muted">{p.cod} · {p.cid}</span>{p.ro || p.rr ? <><br /><TagCentral p={p} /></> : null}</td>
                   <td>{p.mar && p.mar.length ? p.mar.map((c) => <span class="tag">{nomeInd[c] || c}</span>) : <span class="tag or">Todas</span>}</td>
                   <td class="n"><Pill p={v.o ? (v.r / v.o) * 100 : 0} /></td>
                   <td>{aberto ? <span class="st aguardando">pedido aguardando</span> : <>

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'preact/hooks';
 import type { Eu, Painel as TPainel, ParCalc } from '../../shared/tipos.ts';
 import { agrupar, filtrar, FILTROS_VAZIOS, somaPar, totais, type Filtros } from '../dados.ts';
 import { baixar, brl, brlCurto, corPct, dataBr, iniciais, nomeMes, pct, pf, titulo } from '../util.ts';
-import { Carregando, Icone, Mini, Paginacao, Pill, Tabela, usePaginas } from '../comp.tsx';
+import { Carregando, Icone, Mini, Paginacao, Pill, Tabela, TagCentral, usePaginas } from '../comp.tsx';
 import { gerarXlsx } from '../xlsx.ts';
 
 type Aba = 'prom' | 'loja' | 'rede' | 'ind';
@@ -50,7 +50,7 @@ function Conteudo({ eu, painel, fechado }: { eu: Eu; painel: TPainel; fechado: b
       </tr>) }));
     if (aba === 'loja') return cs.map((x) => { const v = somaPar(x, ind); const p = pct(v.r, v.o); return { k: x.rv + '|' + x.cod, o: v.o, r: v.r, p, el: () => (
       <tr>
-        <td><b>{x.nome}</b><br /><span class="muted">{x.cod} · {x.cid}{x.ro ? ' · recebe rateio de central' : ''}</span></td>
+        <td><b>{x.nome}</b><br /><span class="muted">{x.cod} · {x.cid}</span>{x.ro ? <><br /><TagCentral p={x} /></> : null}</td>
         <td>{titulo(x.prom)}<br />{tags(x)}</td>{celulas({ o: v.o, r: v.r, p })}
       </tr>) }; });
     if (aba === 'rede') return agrupar(cs, (p) => p.rede || 'Sem rede', (p) => p.rede || 'Sem rede', ind).map((g) => ({ k: g.k, o: g.o, r: g.r, p: g.p, el: () => (
@@ -72,15 +72,15 @@ function Conteudo({ eu, painel, fechado }: { eu: Eu; painel: TPainel; fechado: b
   const exportar = async () => {
     const inds = painel.ind;
     const linhas: (string | number)[][] = [[
-      'SUPERVISOR', 'GERENTE', 'RV', 'PROMOTOR', 'CODIGO CLIENTE', 'CLIENTE', 'CNPJ', 'CIDADE', 'REDE', 'INDUSTRIAS', 'Objetivo TOTAL', 'Realizado TOTAL', '% Atingimento', 'Rateio central (objetivo)', 'Rateio central (realizado)',
+      'SUPERVISOR', 'GERENTE', 'RV', 'PROMOTOR', 'CODIGO CLIENTE', 'CLIENTE', 'CNPJ', 'CIDADE', 'REDE', 'INDUSTRIAS', 'Objetivo TOTAL', 'Realizado TOTAL', '% Atingimento', 'Central do rateio', 'Rateio central (objetivo)', 'Rateio central (realizado)',
       ...inds.flatMap(([, n]) => [`Objetivo ${n}`, `Realizado ${n}`]),
     ]];
     for (const p of cs) {
       const v = somaPar(p);
-      linhas.push([p.supNome, p.ger, Number(p.rv) || p.rv, p.prom, Number(p.cod) || p.cod, p.nome, p.cnpj.padStart(14, '0'), p.cid, p.rede, p.mar ? p.mar.map((c) => nomeInd[c] || c).join(', ') : 'Todas', round(v.o), round(v.r), round(pct(v.r, v.o)) / 100, round(p.ro), round(p.rr),
+      linhas.push([p.supNome, p.ger, Number(p.rv) || p.rv, p.prom, Number(p.cod) || p.cod, p.nome, p.cnpj.padStart(14, '0'), p.cid, p.rede, p.mar ? p.mar.map((c) => nomeInd[c] || c).join(', ') : 'Todas', round(v.o), round(v.r), round(pct(v.r, v.o)) / 100, p.ro || p.rr ? `${p.centralCod || ''} ${p.central || ''}`.trim() : '', round(p.ro), round(p.rr),
         ...inds.flatMap(([c]) => [round(p.o[c] || 0), round(p.r[c] || 0)])]);
     }
-    baixar(`Merchan ${nomeMes(painel.mes)}.xlsx`, await gerarXlsx([{ nome: 'Base de clientes', linhas, larguras: [28, 12, 8, 28, 12, 36, 16, 18, 14, 30, 14, 14, 10, 14, 14] }]));
+    baixar(`Merchan ${nomeMes(painel.mes)}.xlsx`, await gerarXlsx([{ nome: 'Base de clientes', linhas, larguras: [28, 12, 8, 28, 12, 36, 16, 18, 14, 30, 14, 14, 10, 28, 14, 14] }]));
   };
 
   return (
