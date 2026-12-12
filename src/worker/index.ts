@@ -374,7 +374,11 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const mSenha = a.match(/^\/usuarios\/(\d+)\/senha$/);
   if (mSenha && metodo === 'POST') {
     const id = Number(mSenha[1]);
-    const senha = gerarSenha();
+    // corpo opcional { senha }: o administrador define; sem corpo, o site gera
+    let escolhida = '';
+    try { escolhida = String(((await req.json()) as { senha?: string }).senha || '').trim(); } catch { /* sem corpo */ }
+    if (escolhida && (escolhida.length < 6 || escolhida.length > 100)) return erro('A senha precisa ter entre 6 e 100 caracteres.');
+    const senha = escolhida || gerarSenha();
     const salt = aleatorio(16);
     const r = await env.DB.prepare(`UPDATE usuarios SET salt = ?, hash = ?, senha_cifrada = ? WHERE id = ? AND papel != 'admin'`).bind(salt, await hashSenha(env, salt, senha), await cifrar(env, senha), id).run();
     if (!r.meta.changes) return erro('Usuário não encontrado.', 404);

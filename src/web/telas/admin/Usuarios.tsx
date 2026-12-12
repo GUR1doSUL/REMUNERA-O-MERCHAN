@@ -12,6 +12,9 @@ export function Usuarios({ ctx }: { ctx: Ctx }) {
   const [senha, setSenha] = useState<{ nome: string; senha: string } | null>(null);
   const [minha, setMinha] = useState(false);
   const [verSenhas, setVerSenhas] = useState(false);
+  const [equipe, setEquipe] = useState(false);
+  const [criando, setCriando] = useState(false);
+  const [definir, setDefinir] = useState<U | null>(null);
   const carregar = () => api<{ usuarios: U[] }>('/admin/usuarios').then((r) => setLista(r.usuarios));
   useEffect(() => { carregar(); }, []);
   const sups = ctx.painel?.sups || [];
@@ -26,13 +29,34 @@ export function Usuarios({ ctx }: { ctx: Ctx }) {
     catch (e) { aviso(e instanceof ErroApi ? e.message : 'Não consegui alterar.'); }
   };
   const semLogin = sups.filter((s) => !lista.some((u) => u.sup === s.cod));
+  const semGerencia = !lista.some((u) => u.papel === 'gerente');
+  const faltam = semLogin.length + (semGerencia ? 1 : 0);
+
+  const criarEquipe = async () => {
+    setCriando(true);
+    let ok = 0;
+    const erros: string[] = [];
+    for (const s of semLogin) {
+      try { await api('/admin/usuarios', { corpo: { nome: titulo(s.nome), papel: 'supervisor', sup: s.cod } }); ok++; }
+      catch (e) { erros.push(`${titulo(s.nome)}: ${e instanceof ErroApi ? e.message : 'erro'}`); }
+    }
+    if (semGerencia) {
+      try { await api('/admin/usuarios', { corpo: { nome: 'Gerência', papel: 'gerente' } }); ok++; }
+      catch (e) { erros.push(`Gerência: ${e instanceof ErroApi ? e.message : 'erro'}`); }
+    }
+    setCriando(false); setEquipe(false);
+    await carregar();
+    setVerSenhas(true);
+    aviso(erros.length ? `${ok} login(s) criado(s). Não deu certo: ${erros.join('; ')}` : `${ok} login(s) criado(s). As senhas estão na coluna Senha.`);
+  };
 
   return (
     <>
       <div class="linha-titulo">
         <div><h1>Usuários</h1><p class="sub">Supervisores e gerência entram escolhendo o nome na lista e digitando a senha. A senha é gerada pelo site e fica guardada criptografada: use "Mostrar senhas" para consultar e passar de novo a quem esquecer.</p></div>
-        <div class="acoes" style={{ margin: 0 }}><button type="button" class="btn" onClick={() => setNovo(true)}>+ Novo usuário</button><button type="button" class="btn sec" onClick={() => setVerSenhas(!verSenhas)}>{verSenhas ? 'Esconder senhas' : 'Mostrar senhas'}</button><button type="button" class="btn sec" onClick={() => setMinha(true)}>Trocar minha senha</button></div>
+        <div class="acoes" style={{ margin: 0 }}>{faltam > 0 && sups.length > 0 && <button type="button" class="btn" onClick={() => setEquipe(true)}>Criar logins da equipe ({faltam})</button>}<button type="button" class={faltam > 0 && sups.length > 0 ? 'btn sec' : 'btn'} onClick={() => setNovo(true)}>+ Novo usuário</button><button type="button" class="btn sec" onClick={() => setVerSenhas(!verSenhas)}>{verSenhas ? 'Esconder senhas' : 'Mostrar senhas'}</button><button type="button" class="btn sec" onClick={() => setMinha(true)}>Trocar minha senha</button></div>
       </div>
+      {!sups.length && <div class="aviso">Suba o roteiro na aba Bases primeiro: os logins dos supervisores são criados a partir da lista de supervisores do roteiro.</div>}
       {semLogin.length > 0 && <div class="aviso">Supervisores da carteira ainda sem login: {semLogin.map((s) => titulo(s.nome)).join(', ')}.</div>}
       <Tabela cab={['Nome', 'Perfil', 'Senha', 'Último acesso', '']}>
         {lista.map((u) => (
@@ -43,7 +67,7 @@ export function Usuarios({ ctx }: { ctx: Ctx }) {
               ? <span style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}><code style={{ fontSize: '15px', fontWeight: 700 }}>{u.senha}</code><button type="button" class="lnk" onClick={() => navigator.clipboard?.writeText(u.senha!).then(() => aviso('Senha copiada.')).catch(() => aviso('Não consegui copiar.'))}>Copiar</button></span>
               : <span class="muted">••••••••</span>) : <span class="muted">gere uma nova para ver aqui</span>}</td>
             <td>{u.ultimo_acesso ? dataBr(u.ultimo_acesso) : 'nunca entrou'}</td>
-            <td>{u.papel !== 'admin' && <><button type="button" class="lnk" onClick={() => gerar(u)}>Gerar nova senha</button><button type="button" class="lnk ver" onClick={() => ativo(u)}>{u.ativo ? 'Desativar' : 'Reativar'}</button></>}</td>
+            <td>{u.papel !== 'admin' && <><button type="button" class="lnk" onClick={() => setDefinir(u)}>Definir senha</button><button type="button" class="lnk" onClick={() => gerar(u)}>Gerar nova senha</button><button type="button" class="lnk ver" onClick={() => ativo(u)}>{u.ativo ? 'Desativar' : 'Reativar'}</button></>}</td>
           </tr>
         ))}
       </Tabela>
@@ -60,6 +84,17 @@ export function Usuarios({ ctx }: { ctx: Ctx }) {
             <button type="button" class="btn" onClick={() => setSenha(null)}>Pronto</button>
           </div>
         </>}
+      </Dialogo>
+      <Dialogo aberto={equipe} fechar={() => setEquipe(false)}>
+        {equipe && <>
+          <h2>Criar logins da equipe</h2>
+          <p style={{ margin: 0 }}>Vou criar {faltam} login(s), cada um com uma senha gerada pelo site. Depois você consulta todas em "Mostrar senhas" e pode trocar qualquer uma em "Definir senha".</p>
+          <ul style={{ margin: 0 }}>{semLogin.map((s) => <li>{titulo(s.nome)} <span class="muted">· supervisor</span></li>)}{semGerencia && <li>Gerência <span class="muted">· vê todas as equipes</span></li>}</ul>
+          <div class="fim"><button type="button" class="btn sec" onClick={() => setEquipe(false)}>Voltar</button><button type="button" class="btn" disabled={criando} onClick={criarEquipe}>{criando ? 'Criando…' : 'Criar logins'}</button></div>
+        </>}
+      </Dialogo>
+      <Dialogo aberto={!!definir} fechar={() => setDefinir(null)}>
+        {definir && <DefinirSenha u={definir} fechar={() => setDefinir(null)} pronto={() => { setDefinir(null); carregar(); setVerSenhas(true); aviso('Senha definida.'); }} />}
       </Dialogo>
       <Dialogo aberto={minha} fechar={() => setMinha(false)}>{minha && <MinhaSenha fechar={() => setMinha(false)} />}</Dialogo>
     </>
@@ -108,6 +143,25 @@ function MinhaSenha({ fechar }: { fechar: () => void }) {
       <label class="fld">Nova senha (mínimo 8 caracteres)<input type="password" autoComplete="new-password" value={nova} onInput={(e) => setNova((e.target as HTMLInputElement).value)} /></label>
       {erro && <div class="erro" style={{ margin: 0 }}>{erro}</div>}
       <div class="fim"><button type="button" class="btn sec" onClick={fechar}>Voltar</button><button type="submit" class="btn">Trocar</button></div>
+    </form>
+  );
+}
+
+function DefinirSenha({ u, fechar, pronto }: { u: U; fechar: () => void; pronto: () => void }) {
+  const [senha, setSenha] = useState('');
+  const [erro, setErro] = useState('');
+  const enviar = async (e: Event) => {
+    e.preventDefault(); setErro('');
+    try { await api(`/admin/usuarios/${u.id}/senha`, { corpo: { senha } }); pronto(); }
+    catch (er) { setErro(er instanceof ErroApi ? er.message : 'Não consegui definir a senha.'); }
+  };
+  return (
+    <form onSubmit={enviar} style={{ display: 'contents' }}>
+      <h2>Definir senha de {u.nome}</h2>
+      <p style={{ margin: 0 }}>A pessoa vai entrar com esta senha. Quem estiver conectado com a senha antiga precisa entrar de novo.</p>
+      <label class="fld">Nova senha (mínimo 6 caracteres)<input type="text" autoComplete="off" value={senha} onInput={(e) => setSenha((e.target as HTMLInputElement).value)} /></label>
+      {erro && <div class="erro" style={{ margin: 0 }}>{erro}</div>}
+      <div class="fim"><button type="button" class="btn sec" onClick={fechar}>Voltar</button><button type="submit" class="btn" disabled={senha.trim().length < 6}>Salvar senha</button></div>
     </form>
   );
 }
