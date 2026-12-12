@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { BaseValores, ItemCatalogo, Par } from '../../../shared/tipos.ts';
+import { juntarCatalogo } from '../../../shared/tipos.ts';
 import type { RoteiroLido } from '../../../shared/leitor/bases.ts';
 import { comparar, mesclar, substituir } from '../../../shared/carteira.ts';
 import { cnpjsParaGuardar, porcentagens, recalcular, type ConfigCompleta } from '../../admin.ts';
@@ -153,7 +154,7 @@ function CartaoValores({ ctx, tipo }: { ctx: Ctx; tipo: 'vendas' | 'objetivo' })
       const prog = (n: number) => setLendo(`Lendo: ${n.toLocaleString('pt-BR')} linhas`);
       const r = tipo === 'vendas'
         ? await lerNoWorker<{ base: BaseValores; catalogo: ItemCatalogo[] }>({ tipo, arquivo: arq, manter }, prog)
-        : await lerNoWorker<{ base: BaseValores }>({ tipo, arquivo: arq, manter, mes: dados.vendas?.mes || '' }, prog);
+        : await lerNoWorker<{ base: BaseValores; catalogo: ItemCatalogo[] }>({ tipo, arquivo: arq, manter, mes: dados.vendas?.mes || '' }, prog);
       setLido(r);
     } catch (e) { setErro(e instanceof Error ? e.message : String(e)); } finally { setLendo(''); }
   };
@@ -162,7 +163,7 @@ function CartaoValores({ ctx, tipo }: { ctx: Ctx; tipo: 'vendas' | 'objetivo' })
     if (!lido) return;
     setPublicando(true);
     const config = addIndustriasNovas(dados.config, lido.base.nomes);
-    const ok = await ctx.pub({ [tipo]: lido.base, ...(lido.catalogo ? { catalogo: lido.catalogo } : {}), ...(config !== dados.config ? { config } : {}) }, tipo === 'vendas' ? 'Vendas publicadas.' : 'Objetivo publicado.');
+    const ok = await ctx.pub({ [tipo]: lido.base, ...(lido.catalogo ? { catalogo: juntarCatalogo(dados.catalogo, lido.catalogo, tipo) } : {}), ...(config !== dados.config ? { config } : {}) }, tipo === 'vendas' ? 'Vendas publicadas.' : 'Objetivo publicado.');
     setPublicando(false);
     if (ok) { setLido(null); setArq(null); }
   };

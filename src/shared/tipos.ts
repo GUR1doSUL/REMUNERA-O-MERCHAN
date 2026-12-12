@@ -48,7 +48,22 @@ export type Config = {
   centrais: Central[];
 };
 
-export type ItemCatalogo = { cod: string; cnpj: string; nome: string; cid: string };
+/** Cliente para a busca do "Incluir loja". f: 'o' = veio só da base de objetivo (sem venda no período). */
+export type ItemCatalogo = { cod: string; cnpj: string; nome: string; cid: string; f?: 'o' };
+
+/**
+ * Junta o cadastro de clientes de uma base nova com o que já existe: a base nova substitui só os clientes
+ * da mesma origem (vendas ou objetivo); em código repetido, vale o da base de vendas.
+ */
+export function juntarCatalogo(atual: ItemCatalogo[], novo: ItemCatalogo[], origem: 'vendas' | 'objetivo'): ItemCatalogo[] {
+  if (origem === 'vendas') {
+    const cods = new Set(novo.map((c) => c.cod));
+    return [...novo.map(({ f: _f, ...c }) => c), ...atual.filter((c) => c.f === 'o' && !cods.has(c.cod))];
+  }
+  const daVenda = atual.filter((c) => c.f !== 'o');
+  const cods = new Set(daVenda.map((c) => c.cod));
+  return [...daVenda, ...novo.filter((c) => !cods.has(c.cod)).map((c) => ({ ...c, f: 'o' as const }))];
+}
 
 /** Resultado de um par depois do cálculo. o/r já incluem o rateio de central. */
 export type ParCalc = Par & {

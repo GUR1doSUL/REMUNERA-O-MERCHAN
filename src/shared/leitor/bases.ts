@@ -148,7 +148,8 @@ export async function lerVendas(arquivo: Arquivo, manter: Set<string>, onProg?: 
 
 /** Objetivo: usa a coluna vl_objetivo_<mês>. Se houver várias, prefere a do mês informado. */
 export async function lerObjetivo(arquivo: Arquivo, manter: Set<string>, mesPreferido: string, onProg?: Prog) {
-  let iCnpj = -1, iInd = -1, iNome = -1, iVal = -1, coluna = '';
+  let iCnpj = -1, iInd = -1, iNome = -1, iVal = -1, iCli = -1, iNomeCli = -1, iCid = -1, coluna = '';
+  const catalogo = new Map<string, ItemCatalogo>();
   const v: BaseValores['v'] = {};
   const nomes: Record<string, string> = {};
   const r = await lerTabela(arquivo, {
@@ -157,6 +158,10 @@ export async function lerObjetivo(arquivo: Arquivo, manter: Set<string>, mesPref
       iCnpj = n.indexOf('cnpj');
       iNome = n.indexOf('grupo');
       iInd = iNome - 1; // a coluna "codigo" logo antes de "grupo" é o código da indústria
+      iCli = n.indexOf('codigo'); // a primeira "codigo" é o código do cliente
+      if (iCli === iInd) iCli = -1;
+      iNomeCli = n.indexOf('cliente');
+      iCid = n.indexOf('cidade');
       const cols = n.map((c, i) => [c, i] as const).filter(([c]) => c.startsWith('vl_objetivo'));
       const nomeMes = mesPreferido ? MESES[Number(mesPreferido.slice(5, 7)) - 1] : '';
       const pref = cols.find(([c]) => nomeMes && c.includes(nomeMes)) || cols[0];
@@ -167,6 +172,10 @@ export async function lerObjetivo(arquivo: Arquivo, manter: Set<string>, mesPref
       const ind = normCod(x[iInd]);
       if (!cnpj || !ind) return;
       if (!nomes[ind] && x[iNome]) nomes[ind] = x[iNome].trim();
+      if (iCli >= 0) {
+        const cod = normCod(x[iCli]);
+        if (cod && !catalogo.has(cod)) catalogo.set(cod, { cod, cnpj, nome: iNomeCli >= 0 ? (x[iNomeCli] || '').trim() : '', cid: iCid >= 0 ? (x[iCid] || '').trim() : '' });
+      }
       if (!manter.has(cnpj)) return;
       const o = v[cnpj] || (v[cnpj] = {});
       o[ind] = (o[ind] || 0) + numero(x[iVal]);
@@ -180,7 +189,7 @@ export async function lerObjetivo(arquivo: Arquivo, manter: Set<string>, mesPref
     tipo: 'objetivo', mes: mi >= 0 ? `${ano}-${String(mi + 1).padStart(2, '0')}` : mesPreferido, arquivo: arquivo.name || '',
     enviadoEm: new Date().toISOString(), linhasLidas: r.linhas, coluna, nomes, v,
   };
-  return { base };
+  return { base, catalogo: [...catalogo.values()].filter((c) => c.nome) };
 }
 
 /** Importa as centrais da aba "Base de clientes" da planilha antiga (COMPRA CENTRALIZADA = "sim - central"/"sim"). */
