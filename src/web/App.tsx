@@ -18,8 +18,6 @@ export function App() {
   const [eu, setEu] = useState<Eu | null | undefined>(undefined);
   const [painel, setPainel] = useState<TPainel | null>(null);
   const [erroPainel, setErroPainel] = useState('');
-  const [mes, setMes] = useState('');
-  const [meses, setMeses] = useState<string[]>([]);
   const [tela, setTela] = useState<Tela>(telaDoEndereco());
   const [aguardando, setAguardando] = useState(0);
 
@@ -39,12 +37,12 @@ export function App() {
   const carregarPainel = useCallback(async () => {
     setErroPainel('');
     try {
-      setPainel(await apiCache<TPainel>('/painel' + (mes ? `?mes=${mes}` : '')));
+      setPainel(await apiCache<TPainel>('/painel'));
     } catch (e) {
       setPainel(null);
       setErroPainel(e instanceof ErroApi ? e.message : 'Não consegui carregar o painel.');
     }
-  }, [mes]);
+  }, []);
 
   const carregarPendentes = useCallback(async () => {
     if (!eu || eu.papel === 'supervisor') return;
@@ -57,8 +55,7 @@ export function App() {
   useEffect(() => {
     if (!eu) return;
     carregarPainel();
-    api<{ meses: string[] }>('/meses').then((r) => setMeses(r.meses)).catch(() => {});
-  }, [eu, mes]);
+  }, [eu]);
   useEffect(() => { carregarPendentes(); }, [eu, tela]);
 
   // atualiza o painel ao voltar para a aba (barato: 304 quando nada mudou)
@@ -84,12 +81,7 @@ export function App() {
     <>
       <header class="topo">
         <div class="logo"><img src="/oniz-logo.webp" alt="Oniz Distribuidora" width="72" height="44" /><span>Merchan<small>Acompanhamento de promotores</small></span></div>
-        <label class="mes">Mês
-          <select value={mes} onChange={(e) => setMes((e.target as HTMLSelectElement).value)}>
-            <option value="">{painel?.mes && !mes ? titulo(nomeMes(painel.mes)) + ' (atual)' : 'Mês atual'}</option>
-            {meses.map((m) => <option value={m}>{titulo(nomeMes(m))} (fechado)</option>)}
-          </select>
-        </label>
+        {painel?.mes && <span class="mes">Apuração <b>{titulo(nomeMes(painel.mes))}</b></span>}
         <div class="quem"><span>{eu.nome === papelNome ? '' : papelNome + ' '}<b>{eu.nome}</b></span><button type="button" class="sair" onClick={sair}>Sair</button></div>
       </header>
       <nav class="abas" aria-label="Seções">
@@ -100,11 +92,11 @@ export function App() {
         ))}
       </nav>
       <main>
-        {telaValida === 'painel' && <Painel eu={eu} painel={painel} erro={erroPainel} fechado={!!mes} />}
+        {telaValida === 'painel' && <Painel eu={eu} painel={painel} erro={erroPainel} fechado={false} />}
         {telaValida === 'carteira' && <Carteira eu={eu} painel={painel} erro={erroPainel} />}
         {telaValida === 'pedidos' && <Pedidos eu={eu} painel={painel} mudou={carregarPendentes} />}
         {admin && TELAS_ADMIN.some(([t]) => t === telaValida) && (
-          <AdminArea tela={telaValida as TelaAdmin} painel={painel} publicou={() => { carregarPainel(); carregarPendentes(); api<{ meses: string[] }>('/meses').then((r) => setMeses(r.meses)).catch(() => {}); }} />
+          <AdminArea tela={telaValida as TelaAdmin} painel={painel} publicou={() => { carregarPainel(); carregarPendentes(); }} />
         )}
       </main>
       <Toast />
