@@ -3,7 +3,7 @@ import type { DadosPedido, Eu, ItemCatalogo, Painel, ParCalc } from '../../share
 import { resumoPedido, validarPedido } from '../../shared/carteira.ts';
 import { agrupar, estimarPedido, somaPar } from '../dados.ts';
 import { api, apiCache, ErroApi, pf, titulo } from '../util.ts';
-import { aviso, Carregando, Dialogo, Pill, Tabela } from '../comp.tsx';
+import { aviso, Carregando, Dialogo, Paginacao, Pill, Tabela, usePaginas } from '../comp.tsx';
 
 type Acao = { tipo: 'incluir' } | { tipo: 'retirar' | 'transferir' | 'industrias'; par: ParCalc } | null;
 
@@ -17,6 +17,7 @@ function Conteudo({ eu, painel }: { eu: Eu; painel: Painel }) {
   const [sup, setSup] = useState('');
   const [rv, setRv] = useState('');
   const [q, setQ] = useState('');
+  const [qp, setQp] = useState('');
   const [acao, setAcao] = useState<Acao>(null);
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const nomeInd = useMemo(() => Object.fromEntries(painel.ind), [painel]);
@@ -28,8 +29,12 @@ function Conteudo({ eu, painel }: { eu: Eu; painel: Painel }) {
 
   const proms = useMemo(() => agrupar(painel.pares.filter((p) => !sup || p.sup === sup), (p) => p.rv, (p) => p.prom).sort((a, b) => a.nome.localeCompare(b.nome)), [painel, sup]);
   const atual = proms.find((g) => g.k === rv) || proms[0];
+  const qpn = qp.trim().toLowerCase();
+  const promsVis = qpn ? proms.filter((g) => g.nome.toLowerCase().includes(qpn) || g.k.includes(qpn)) : proms;
+  const pgProms = usePaginas(promsVis, sup + '|' + qpn);
+  const lojas = atual ? atual.pares.filter((p) => !q || p.nome.toLowerCase().includes(q.toLowerCase()) || p.cod.includes(q)).sort((a, b) => a.nome.localeCompare(b.nome)) : [];
+  const pgLojas = usePaginas(lojas, (atual?.k || '') + '|' + q);
   if (!atual) return <div class="vazio">Nenhum promotor na carteira ainda.</div>;
-  const lojas = atual.pares.filter((p) => !q || p.nome.toLowerCase().includes(q.toLowerCase()) || p.cod.includes(q)).sort((a, b) => a.nome.localeCompare(b.nome));
 
   return (
     <>
@@ -44,13 +49,16 @@ function Conteudo({ eu, painel }: { eu: Eu; painel: Painel }) {
         </div>
       )}
       <div class="grid2">
-        <div class="plist" role="list">
-          {proms.map((g) => (
+        <div class="plist">
+          {proms.length > 10 && <input type="search" aria-label="Buscar promotor" placeholder="Buscar promotor ou RV" value={qp} onInput={(e) => setQp((e.target as HTMLInputElement).value)} />}
+          {pgProms.itens.map((g) => (
             <button type="button" class="pbtn" aria-pressed={g.k === atual.k} onClick={() => setRv(g.k)}>
               <b>{titulo(g.nome)}</b><Pill p={g.p} />
               <small>RV {g.k} · {new Set(g.pares.map((p) => p.cod)).size} lojas{eu.papel !== 'supervisor' ? ' · ' + titulo(g.pares[0].supNome) : ''}</small>
             </button>
           ))}
+          {!promsVis.length && <p class="muted">Nenhum promotor com esse nome.</p>}
+          <Paginacao pg={pgProms} nome="promotores" />
         </div>
         <section class="bloco" style={{ margin: 0 }}>
           <h2>{titulo(atual.nome)}<small>RV {atual.k} · {atual.pares.length} lojas · {pf(atual.p)}</small></h2>
@@ -59,7 +67,7 @@ function Conteudo({ eu, painel }: { eu: Eu; painel: Painel }) {
             <input type="search" placeholder="Buscar loja deste promotor" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} style={{ maxWidth: '320px' }} />
           </div>
           <Tabela cab={['Loja', 'Indústrias', { t: 'Atingimento', n: true }, 'Pedir mudança']}>
-            {lojas.map((p) => {
+            {pgLojas.itens.map((p) => {
               const v = somaPar(p);
               const aberto = abertos.has(p.cod);
               return (
@@ -68,14 +76,17 @@ function Conteudo({ eu, painel }: { eu: Eu; painel: Painel }) {
                   <td>{p.mar && p.mar.length ? p.mar.map((c) => <span class="tag">{nomeInd[c] || c}</span>) : <span class="tag or">Todas</span>}</td>
                   <td class="n"><Pill p={v.o ? (v.r / v.o) * 100 : 0} /></td>
                   <td>{aberto ? <span class="st aguardando">pedido aguardando</span> : <>
-                    <button type="button" class="lnk" onClick={() => setAcao({ tipo: 'industrias', par: p })}>Indústrias</button>
-                    <button type="button" class="lnk" onClick={() => setAcao({ tipo: 'transferir', par: p })}>Passar</button>
-                    <button type="button" class="lnk ver" onClick={() => setAcao({ tipo: 'retirar', par: p })}>Retirar</button>
+                    <span class="acoes-linha">
+                      <button type="button" class="mini-btn" onClick={() => setAcao({ tipo: 'industrias', par: p })}>Indústrias</button>
+                      <button type="button" class="mini-btn" onClick={() => setAcao({ tipo: 'transferir', par: p })}>Passar</button>
+                      <button type="button" class="mini-btn perigo" onClick={() => setAcao({ tipo: 'retirar', par: p })}>Retirar</button>
+                    </span>
                   </>}</td>
                 </tr>
               );
             })}
           </Tabela>
+          <Paginacao pg={pgLojas} nome="lojas" />
         </section>
       </div>
       <Dialogo aberto={!!acao} fechar={() => setAcao(null)}>

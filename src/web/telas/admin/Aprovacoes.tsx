@@ -3,7 +3,7 @@ import type { Pedido } from '../../../shared/tipos.ts';
 import { aplicarPedido, validarPedido } from '../../../shared/carteira.ts';
 import { porcentagens, recalcular } from '../../admin.ts';
 import { api, dataBr, ErroApi, pf, titulo } from '../../util.ts';
-import { aviso, Carregando, Dialogo } from '../../comp.tsx';
+import { aviso, Carregando, Dialogo, Paginado } from '../../comp.tsx';
 import type { Ctx } from './AdminArea.tsx';
 
 const NOME_TIPO = { incluir: 'Incluir loja', retirar: 'Retirar loja', transferir: 'Passar loja', industrias: 'Mudar indústrias' };
@@ -61,7 +61,7 @@ export function Aprovacoes({ ctx }: { ctx: Ctx }) {
     <>
       <div class="linha-titulo"><div><h1>Aprovações</h1><p class="sub">{lista.length ? `${lista.length} pedido(s) aguardando. O impacto é calculado agora, com as bases mais recentes e o rateio de centrais.` : 'Nada para aprovar agora.'}</p></div></div>
       {!dados.pares.length && <div class="aviso">Ainda não há carteira publicada. Anexe o roteiro na aba Bases.</div>}
-      {lista.map((p) => {
+      <Paginado lista={lista} nome="pedidos" render={(itens) => itens.map((p) => {
         const im = impactos.get(p.id);
         return (
           <div class="req">
@@ -79,12 +79,12 @@ export function Aprovacoes({ ctx }: { ctx: Ctx }) {
               <p class="nota" style={{ margin: '6px 0 0' }}>#{p.id} · {dataBr(p.criadoEm)}</p>
             </div>
             <div class="fim" style={{ alignItems: 'start' }}>
-              <button type="button" class="btn nao" onClick={() => setRecusar(p)}>Recusar</button>
+              <button type="button" class="btn perigo" onClick={() => setRecusar(p)}>Recusar</button>
               <button type="button" class="btn ok" disabled={!!im?.erro || !!ocupado} onClick={() => aprovar(p)}>{ocupado === p.id ? 'Publicando…' : 'Aprovar'}</button>
             </div>
           </div>
         );
-      })}
+      })} />
       <Dialogo aberto={!!recusar} fechar={() => setRecusar(null)}>
         {recusar && <form onSubmit={confirmarRecusa} style={{ display: 'contents' }}>
           <h2>Recusar pedido #{recusar.id}</h2>

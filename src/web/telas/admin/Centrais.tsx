@@ -3,7 +3,7 @@ import type { Central } from '../../../shared/tipos.ts';
 import { recalcular } from '../../admin.ts';
 import { lerNoWorker } from '../../leitor.ts';
 import { brl } from '../../util.ts';
-import { aviso, Dialogo } from '../../comp.tsx';
+import { aviso, Dialogo, Paginado } from '../../comp.tsx';
 import type { Ctx } from './AdminArea.tsx';
 
 type Loja = { cod: string; cnpj: string; nome: string; cid: string };
@@ -56,15 +56,15 @@ export function Centrais({ ctx }: { ctx: Ctx }) {
       </div>
       <div class="acoes">
         <button type="button" class="btn" onClick={() => setNova(true)}>+ Cadastrar central</button>
-        <label class="btn sec" style={{ display: 'inline-flex', alignItems: 'center' }}>{importando || 'Importar da Base de clientes antiga'}
-          <input type="file" accept=".xlsx" hidden onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) importar(f); }} />
+        <label class="btn sec">{importando || 'Importar da Base de clientes antiga'}
+          <input type="file" accept=".xlsx" class="oculto" onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) importar(f); }} />
         </label>
         <input type="search" placeholder="Buscar central ou rede" value={busca} onInput={(e) => setBusca((e.target as HTMLInputElement).value)} style={{ maxWidth: '300px' }} />
         {mudou && <button type="button" class="btn ok" disabled={publicando} onClick={salvar}>{publicando ? 'Publicando…' : 'Salvar e recalcular'}</button>}
       </div>
       {mudou && <div class="aviso">Há mudanças não salvas nas centrais.</div>}
       {!lista.length && <div class="vazio">Nenhuma central cadastrada. Importe da Base de clientes antiga ou cadastre uma.</div>}
-      {mostrar.map((c) => {
+      <Paginado lista={mostrar} chave={busca} nome="centrais" render={(itens) => itens.map((c) => {
         const r = resumo.get(c.cod);
         return (
           <div class="req">
@@ -73,20 +73,16 @@ export function Centrais({ ctx }: { ctx: Ctx }) {
               <p class="nota" style={{ margin: '4px 0 8px' }}>
                 {r ? <>Objetivo da central {brl(r.o)} · distribuído {brl(r.oDistr)}{r.o - r.oDistr > 1 ? <b style={{ color: 'var(--bad)' }}> · sem distribuir {brl(r.o - r.oDistr)}</b> : ''} · {r.naCarteira ? 'central visitada por promotor (entra no rateio)' : 'central sem promotor'}</> : ''}
               </p>
-              <div>{c.lojas.map((l) => {
-                const na = lojas.has(l);
-                return <span class="tag" style={na ? undefined : { opacity: .55 }} title={na ? 'Na carteira' : 'Fora da carteira: não recebe enquanto não tiver promotor'}>
-                  {catalogo.get(l)?.nome || l} <button type="button" class="lnk" style={{ minHeight: 0, padding: '0 2px' }} aria-label={`Tirar ${l}`} onClick={() => alterar(lista.map((x) => (x.cod === c.cod ? { ...x, lojas: x.lojas.filter((y) => y !== l) } : x)))}>✕</button>
-                </span>;
-              })}</div>
+              <LojasCentral lojas={c.lojas} nome={(l) => catalogo.get(l)?.nome || l} naCarteira={(l) => lojas.has(l)}
+                tirar={(l) => alterar(lista.map((x) => (x.cod === c.cod ? { ...x, lojas: x.lojas.filter((y) => y !== l) } : x)))} />
             </div>
             <div class="fim" style={{ alignItems: 'start' }}>
               <button type="button" class="btn sec pq" onClick={() => setAddLoja(c.cod)}>+ Loja</button>
-              <button type="button" class="btn nao pq" onClick={() => alterar(lista.filter((x) => x.cod !== c.cod))}>Excluir</button>
+              <button type="button" class="btn perigo pq" onClick={() => alterar(lista.filter((x) => x.cod !== c.cod))}>Excluir</button>
             </div>
           </div>
         );
-      })}
+      })} />
       <Dialogo aberto={nova || !!addLoja} fechar={() => { setNova(false); setAddLoja(null); }}>
         {(nova || addLoja) && <BuscaLoja
           titulo={nova ? 'Cadastrar central' : 'Incluir loja no rateio'}
@@ -128,5 +124,24 @@ function BuscaLoja({ titulo, fonte, pedirRede, escolher, fechar }: { titulo: str
       {pedirRede && <label class="fld">Nome ou código da rede<input type="text" value={rede} onInput={(e) => setRede((e.target as HTMLInputElement).value)} /></label>}
       <div class="fim"><button type="button" class="btn sec" onClick={fechar}>Voltar</button><button type="button" class="btn" disabled={!sel} onClick={() => sel && escolher(sel, rede.trim())}>Confirmar</button></div>
     </>
+  );
+}
+
+/** Lojas de uma central: mostra as 8 primeiras e abre o resto quando pedir. */
+function LojasCentral({ lojas, nome, naCarteira, tirar }: { lojas: string[]; nome: (l: string) => string; naCarteira: (l: string) => boolean; tirar: (l: string) => void }) {
+  const [todas, setTodas] = useState(false);
+  if (!lojas.length) return <p class="nota" style={{ margin: 0 }}>Nenhuma loja vinculada.</p>;
+  const ver = todas ? lojas : lojas.slice(0, 8);
+  return (
+    <div class="tags-lojas">
+      {ver.map((l) => {
+        const na = naCarteira(l);
+        return <span class={'tag' + (na ? '' : ' fora')} title={na ? 'Na carteira' : 'Fora da carteira: não recebe enquanto não tiver promotor'}>
+          {nome(l)} <span class="muted">{l}</span>
+          <button type="button" class="tirar" aria-label={`Tirar ${nome(l)} (${l})`} onClick={() => tirar(l)}>✕</button>
+        </span>;
+      })}
+      {lojas.length > 8 && <button type="button" class="mini-btn" onClick={() => setTodas(!todas)}>{todas ? 'Mostrar menos' : `Ver todas (${lojas.length})`}</button>}
+    </div>
   );
 }

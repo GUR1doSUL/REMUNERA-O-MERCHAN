@@ -76,3 +76,56 @@ export function Tabela({ cab, children, classe = '' }: { cab: (string | { t: str
 export const Carregando = ({ texto = 'Carregando…' }: { texto?: string }) => (
   <div class="carregando"><div style={{ width: 'min(320px,80vw)' }}><p style={{ textAlign: 'center' }}>{texto}</p><div class="progresso"><i /></div></div></div>
 );
+
+/** Itens por página em todas as listas longas. */
+export const POR_PAGINA = 10;
+
+export type Paginas<T> = { itens: T[]; pag: number; total: number; n: number; por: number; ir: (p: number) => void };
+
+/** Divide uma lista em páginas; volta à primeira quando a lista ou a `chave` muda. */
+export function usePaginas<T>(lista: T[], chave: unknown = '', por = POR_PAGINA): Paginas<T> {
+  const sinal = `${lista.length}|${String(chave)}`;
+  const [st, setSt] = useState({ pag: 0, sinal });
+  const total = Math.max(1, Math.ceil(lista.length / por));
+  const atual = st.sinal === sinal ? Math.min(st.pag, total - 1) : 0;
+  return { itens: lista.slice(atual * por, atual * por + por), pag: atual, total, n: lista.length, por, ir: (p: number) => setSt({ pag: Math.max(0, Math.min(total - 1, p)), sinal }) };
+}
+
+/** "Mostrando 11–20 de 141" + ‹ 1 2 3 … 15 ›. Some quando cabe tudo numa página. */
+export function Paginacao<T>({ pg, nome = 'itens' }: { pg: Paginas<T>; nome?: string }) {
+  if (pg.n <= pg.por) return null;
+  const nums: number[] = [];
+  for (let k = 0; k < pg.total; k++) if (k === 0 || k === pg.total - 1 || Math.abs(k - pg.pag) <= 1) nums.push(k);
+  const de = pg.pag * pg.por + 1, ate = Math.min(pg.n, de + pg.por - 1);
+  return (
+    <div class="paginacao">
+      <span>Mostrando {de}–{ate} de {pg.n.toLocaleString('pt-BR')} {nome}</span>
+      <nav aria-label={`Páginas de ${nome}`}>
+        <button type="button" aria-label="Página anterior" disabled={pg.pag === 0} onClick={() => pg.ir(pg.pag - 1)}>‹</button>
+        {nums.map((k, j) => <>
+          {j > 0 && k - nums[j - 1] > 1 && <span class="reti" aria-hidden="true">…</span>}
+          <button type="button" aria-current={k === pg.pag ? 'page' : undefined} aria-label={`Página ${k + 1}`} onClick={() => pg.ir(k)}>{k + 1}</button>
+        </>)}
+        <button type="button" aria-label="Próxima página" disabled={pg.pag === pg.total - 1} onClick={() => pg.ir(pg.pag + 1)}>›</button>
+      </nav>
+    </div>
+  );
+}
+
+/** Seletor de arquivo em português, com o mesmo botão do resto do site. */
+export function Arquivo({ aceita, multiplo, nomes, escolher, texto = 'Escolher arquivo' }: { aceita: string; multiplo?: boolean; nomes: string[]; escolher: (f: File[]) => void; texto?: string }) {
+  return (
+    <div class="arquivo">
+      <label class="btn sec pq">{texto}
+        <input type="file" accept={aceita} multiple={multiplo} onChange={(e) => { const l = [...((e.target as HTMLInputElement).files || [])]; (e.target as HTMLInputElement).value = ''; if (l.length) escolher(l); }} />
+      </label>
+      <span>{nomes.length ? nomes.join(', ') : 'nenhum arquivo escolhido'}</span>
+    </div>
+  );
+}
+
+/** Lista longa já paginada: `render` recebe só os itens da página. */
+export function Paginado<T>({ lista, chave = '', nome, render }: { lista: T[]; chave?: unknown; nome: string; render: (itens: T[]) => ComponentChildren }) {
+  const pg = usePaginas(lista, chave);
+  return <>{render(pg.itens)}<Paginacao pg={pg} nome={nome} /></>;
+}

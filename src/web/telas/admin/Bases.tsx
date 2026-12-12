@@ -5,7 +5,7 @@ import { comparar, mesclar, substituir } from '../../../shared/carteira.ts';
 import { cnpjsParaGuardar, porcentagens, recalcular, type ConfigCompleta } from '../../admin.ts';
 import { lerNoWorker } from '../../leitor.ts';
 import { api, brl, dataBr, ErroApi, nomeMes, pf, titulo } from '../../util.ts';
-import { aviso, Pill, Tabela } from '../../comp.tsx';
+import { aviso, Pill, Tabela, Arquivo, Paginado } from '../../comp.tsx';
 import type { Ctx } from './AdminArea.tsx';
 
 const gerenteDoNome = (n: string) => {
@@ -87,12 +87,12 @@ function CartaoRoteiro({ ctx }: { ctx: Ctx }) {
     <div class="drop">
       <h3>Roteiro</h3>
       <span class="nota">Uma extração por gerente; pode escolher as duas juntas.</span>
-      {dados.pares.length > 0 && <div class="chips" style={{ margin: 0 }}>
-        <button type="button" class="chip" aria-pressed={modo === 'mesclar'} onClick={() => setModo('mesclar')}>Mesclar</button>
-        <button type="button" class="chip" aria-pressed={modo === 'substituir'} onClick={() => setModo('substituir')}>Substituir</button>
+      {dados.pares.length > 0 && <div class="seg">
+        <button type="button" aria-pressed={modo === 'mesclar'} onClick={() => setModo('mesclar')}>Mesclar</button>
+        <button type="button" aria-pressed={modo === 'substituir'} onClick={() => setModo('substituir')}>Substituir</button>
       </div>}
       <span class="nota">{modoEf === 'mesclar' ? 'Mesclar: atualiza as lojas que vêm no arquivo; as outras continuam com quem estão.' : 'Substituir: a carteira passa a ser só a do arquivo (as centrais não mudam).'}</span>
-      <input type="file" accept=".xlsx,.csv" multiple onChange={(e) => { const fs = [...((e.target as HTMLInputElement).files || [])]; setArquivos(fs.map((f) => ({ f, ger: gerenteDoNome(f.name) }))); setLido(null); }} />
+      <Arquivo aceita=".xlsx,.csv" multiplo texto="Escolher arquivos" nomes={arquivos.map((a) => a.f.name)} escolher={(fs) => { setArquivos(fs.map((f) => ({ f, ger: gerenteDoNome(f.name) }))); setLido(null); }} />
       {arquivos.map((a, i) => (
         <label class="fld">Gerente de {a.f.name}<input type="text" value={a.ger} onInput={(e) => setArquivos((l) => l.map((x, j) => (j === i ? { ...x, ger: (e.target as HTMLInputElement).value } : x)))} /></label>
       ))}
@@ -172,7 +172,7 @@ function CartaoValores({ ctx, tipo }: { ctx: Ctx; tipo: 'vendas' | 'objetivo' })
       <h3>{tipo === 'vendas' ? 'Vendas do mês' : 'Objetivo'}</h3>
       <span class="nota">{tipo === 'vendas' ? 'Extração de vendas do Ephesus (.xlsx ou .csv), com nr_cnpj_cpf, cd_grupo e vl_financeiro.' : 'Base de objetivo (cnpj, código e grupo da indústria e a coluna vl_objetivo do mês).'}</span>
       {semCarteira ? <div class="aviso" style={{ margin: 0 }}>Anexe o roteiro primeiro: só são guardados os clientes da carteira.</div> : <>
-        <input type="file" accept=".xlsx,.csv" onChange={(e) => { setArq((e.target as HTMLInputElement).files?.[0] || null); setLido(null); }} />
+        <Arquivo aceita=".xlsx,.csv" nomes={arq ? [arq.name] : []} escolher={(fs) => { setArq(fs[0]); setLido(null); }} />
         {arq && !lido && <button type="button" class="btn" disabled={!!lendo} onClick={ler}>{lendo || 'Ler e ver a prévia'}</button>}
       </>}
       {erro && <div class="erro" style={{ margin: 0 }}>{erro}</div>}
@@ -206,16 +206,16 @@ function Versoes({ ctx }: { ctx: Ctx }) {
   return (
     <section class="bloco">
       <h2>Versões da carteira<small>cada carga de roteiro e cada pedido aprovado vira uma versão; dá para voltar a qualquer uma</small></h2>
-      <Tabela cab={['Quando', 'O que foi', { t: 'Pares', n: true }, '']}>
-        {lista.map((v) => (
+      <Paginado lista={lista} nome="versões" render={(itens) => <Tabela cab={['Quando', 'O que foi', { t: 'Pares', n: true }, '']}>
+        {itens.map((v) => (
           <tr>
             <td>{dataBr(v.criado_em)}<br /><span class="muted">#{v.id} · {v.autor}</span></td>
             <td>{v.descricao}{v.id === ctx.dados.carteiraId && <span class="st aprovado">ativa</span>}</td>
             <td class="n">{v.pares}</td>
-            <td>{v.id !== ctx.dados.carteiraId && <button type="button" class="lnk" disabled={!!restaurando} onClick={() => restaurar(v.id)}>{restaurando === v.id ? 'Restaurando…' : 'Restaurar'}</button>}</td>
+            <td>{v.id !== ctx.dados.carteiraId && <button type="button" class="mini-btn" disabled={!!restaurando} onClick={() => restaurar(v.id)}>{restaurando === v.id ? 'Restaurando…' : 'Restaurar'}</button>}</td>
           </tr>
         ))}
-      </Tabela>
+      </Tabela>} />
     </section>
   );
 }

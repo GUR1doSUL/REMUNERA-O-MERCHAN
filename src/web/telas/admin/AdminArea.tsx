@@ -32,7 +32,7 @@ export function AdminArea({ tela, painel, publicou }: { tela: TelaAdmin; painel:
   };
   useEffect(() => { if (!cache) recarregar(); }, []);
 
-  if (erro) return <div class="erro">{erro} <button type="button" class="lnk" onClick={recarregar}>Tentar de novo</button></div>;
+  if (erro) return <div class="erro">{erro} <button type="button" class="mini-btn" onClick={recarregar}>Tentar de novo</button></div>;
   if (!dados) return <Carregando texto="Carregando as bases…" />;
 
   const pub = async (p: Publicacao, msg: string) => {

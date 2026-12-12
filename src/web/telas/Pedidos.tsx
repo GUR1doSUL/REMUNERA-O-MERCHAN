@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Eu, Painel, Pedido } from '../../shared/tipos.ts';
 import { api, dataBr, ErroApi, pf, titulo } from '../util.ts';
-import { aviso, Carregando } from '../comp.tsx';
+import { aviso, Carregando, Paginado } from '../comp.tsx';
 
 const NOME_STATUS = { aguardando: 'Aguardando', aprovado: 'Aprovado', recusado: 'Recusado', cancelado: 'Cancelado' };
 const NOME_TIPO = { incluir: 'Incluir loja', retirar: 'Retirar loja', transferir: 'Passar loja', industrias: 'Mudar indústrias' };
@@ -24,13 +24,13 @@ export function Pedidos({ eu, painel, mudou }: { eu: Eu; painel: Painel | null; 
     <>
       <div class="linha-titulo">
         <div><h1>{eu.papel === 'supervisor' ? 'Meus pedidos' : 'Pedidos'}</h1><p class="sub">Pedidos aguardando podem ser cancelados por quem pediu.{eu.papel === 'admin' ? ' Para aprovar, use a aba Aprovações.' : ''}</p></div>
-        <div class="chips" style={{ margin: 0 }}>
-          <button type="button" class="chip" aria-pressed={filtro === 'todos'} onClick={() => setFiltro('todos')}>Todos</button>
-          <button type="button" class="chip" aria-pressed={filtro === 'aguardando'} onClick={() => setFiltro('aguardando')}>Aguardando ({lista.filter((p) => p.status === 'aguardando').length})</button>
+        <div class="seg">
+          <button type="button" aria-pressed={filtro === 'todos'} onClick={() => setFiltro('todos')}>Todos</button>
+          <button type="button" aria-pressed={filtro === 'aguardando'} onClick={() => setFiltro('aguardando')}>Aguardando ({lista.filter((p) => p.status === 'aguardando').length})</button>
         </div>
       </div>
       {!mostrar.length && <div class="vazio">Nenhum pedido{filtro === 'aguardando' ? ' aguardando' : ' ainda'}. Os pedidos são feitos na aba Carteira.</div>}
-      {mostrar.map((p) => (
+      <Paginado lista={mostrar} chave={filtro} nome="pedidos" render={(itens) => itens.map((p) => (
         <div class="req">
           <div>
             <h3>{NOME_TIPO[p.tipo]} <span class={'st ' + p.status}>{NOME_STATUS[p.status]}</span></h3>
@@ -41,7 +41,7 @@ export function Pedidos({ eu, painel, mudou }: { eu: Eu; painel: Painel | null; 
           </div>
           <div>{p.status === 'aguardando' && (p.autorId === eu.id || eu.papel === 'admin') && <button type="button" class="btn sec" onClick={() => cancelar(p.id)}>Cancelar pedido</button>}</div>
         </div>
-      ))}
+      ))} />
     </>
   );
 }
