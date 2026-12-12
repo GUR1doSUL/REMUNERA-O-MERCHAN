@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import type { Eu, Painel as TPainel } from '../shared/tipos.ts';
-import { api, apiCache, ErroApi, nomeMes, titulo } from './util.ts';
+import { api, apiCache, ErroApi, limparCache, nomeMes, titulo } from './util.ts';
 import { Carregando, Toast } from './comp.tsx';
 import { Login, type Inicio } from './telas/Login.tsx';
 import { Painel } from './telas/Painel.tsx';
@@ -69,7 +69,7 @@ export function App() {
   }, [eu, carregarPainel]);
 
   const ir = (t: Tela) => { location.hash = t === 'painel' ? '' : t; setTela(t); window.scrollTo(0, 0); };
-  const sair = async () => { await api('/sair', { method: 'POST' }).catch(() => {}); setEu(null); setPainel(null); carregarInicio(); };
+  const sair = async () => { await api('/sair', { method: 'POST' }).catch(() => {}); limparCache(); setEu(null); setPainel(null); carregarInicio(); };
 
   if (eu === undefined) return <Carregando />;
   if (!eu) return inicio ? <Login inicio={inicio} entrou={async () => { setEu(await api<Eu>('/eu')); }} recarregar={carregarInicio} /> : <Carregando />;

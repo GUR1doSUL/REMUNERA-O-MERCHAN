@@ -23,9 +23,11 @@ export async function api<T = any>(caminho: string, op: RequestInit & { corpo?: 
 
 /** Busca um JSON com ETag guardado em memória (economiza transferência quando nada mudou). */
 const cacheEtag = new Map<string, { etag: string; dados: unknown }>();
+/** Esquece os painéis guardados (ao entrar ou sair: outro usuário vê outros dados). */
+export const limparCache = () => cacheEtag.clear();
 export async function apiCache<T>(caminho: string): Promise<T> {
   const c = cacheEtag.get(caminho);
-  const r = await fetch('/api' + caminho, { credentials: 'same-origin', headers: c ? { 'if-none-match': c.etag } : {} });
+  const r = await fetch('/api' + caminho, { credentials: 'same-origin', cache: 'no-store', headers: c ? { 'if-none-match': c.etag } : {} });
   if (r.status === 304 && c) return c.dados as T;
   if (!r.ok) {
     let msg = 'Algo deu errado. Tente de novo.';

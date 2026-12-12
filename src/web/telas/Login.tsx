@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { api, ErroApi } from '../util.ts';
+import { api, ErroApi, limparCache } from '../util.ts';
 
 export type Inicio = { precisaInstalar: boolean; usuarios: { id: number; nome: string; papel: string }[] };
 
@@ -22,6 +22,7 @@ export function Login({ inicio, entrou, recarregar }: { inicio: Inicio; entrou: 
     setEnviando(true); setErro('');
     try {
       await api('/entrar', { corpo: { id: Number(id), senha } });
+      limparCache();
       try { localStorage.setItem('ultimo-usuario', id); } catch { /* */ }
       entrou();
     } catch (er) {
