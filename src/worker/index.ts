@@ -163,12 +163,15 @@ function gravarObjeto(env: Env, chave: string, dados: Uint8Array, versao: string
 async function entregarObjeto(req: Request, env: Env, chave: string) {
   const info = await env.DB.prepare(`SELECT versao FROM objetos_info WHERE chave = ?`).bind(chave).first<{ versao: string }>();
   if (!info) return erro('Ainda não há dados publicados.', 404);
-  const etag = `"${info.versao}"`;
-  if (req.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers: { etag, 'cache-control': 'private, no-cache' } });
+  // a etiqueta leva o nome do objeto: painéis publicados juntos têm a mesma versão, e o painel geral
+  // guardado pelo navegador (admin) não pode ser reaproveitado quando um supervisor entra no mesmo navegador
+  const etag = `"${chave.replace(/[^\w:-]/g, '_')}:${info.versao}"`;
+  const cab = { etag, 'cache-control': 'private, no-cache', vary: 'Cookie' };
+  if (req.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers: cab });
   const o = await lerObjeto(env, chave);
   if (!o) return erro('Ainda não há dados publicados.', 404);
   return new Response(o.dados as unknown as BodyInit, {
-    headers: { 'content-type': 'application/json; charset=utf-8', 'content-encoding': 'gzip', etag, 'cache-control': 'private, no-cache' },
+    headers: { 'content-type': 'application/json; charset=utf-8', 'content-encoding': 'gzip', ...cab },
     encodeBody: 'manual',
   } as ResponseInit);
 }
