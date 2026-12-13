@@ -1,0 +1,14 @@
+{
+  "name": "Merchan · Oniz",
+  "short_name": "Merchan",
+  "description": "Acompanhamento de promotores da Oniz",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#f36f32",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -56,7 +56,10 @@ export const brlCurto = (v: number) => {
 };
 export const pct = (r: number, o: number) => (o ? (r / o) * 100 : 0);
 export const pf = (p: number) => p.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+/** Cor do texto do atingimento (com contraste para ler). */
 export const corPct = (p: number) => (p >= 100 ? 'var(--ok)' : p >= 85 ? 'var(--mid)' : 'var(--bad)');
+/** Cor de preenchimento das barras: verde, amarelo e vermelho mais limpos, sem competir com o laranja da marca. */
+export const corBarra = (p: number) => (p >= 100 ? 'var(--ok-b)' : p >= 85 ? 'var(--mid-b)' : 'var(--bad-b)');
 export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 export const nomeMes = (m: string) => (m ? `${MESES[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}` : '');
 export const dataBr = (iso: string | null | undefined) => {

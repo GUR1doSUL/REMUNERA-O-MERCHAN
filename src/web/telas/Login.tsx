@@ -1,33 +1,19 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
+import { Barras } from '../comp.tsx';
 import { api, ErroApi, limparCache } from '../util.ts';
 
 export type Inicio = { precisaInstalar: boolean; usuarios: { id: number; nome: string; papel: string }[] };
 
 const GRUPO: Record<string, string> = { supervisor: 'Supervisores', gerente: 'Gerência', admin: 'Administrador' };
 
-// Mosaico da tela de entrada: só laranja e grafite. Cada peça gira devagar (CSS), com atrasos diferentes.
-const O = '#f36f32', E = '#e2611f', G = '#1f1d1c', L = '#2a2726', W = 'rgba(255,255,255,.14)';
-const FORMA: Record<string, string> = { qtl: 'qtl', qbr: 'qbr', qbl: 'qbl', cir: 'cir', meia: 'meia', nada: 'nada' };
-const PECAS: [string, string, keyof typeof FORMA][] = [
-  [G, G, 'nada'], [G, L, 'qbr'], [G, G, 'nada'], [L, O, 'cir'],
-  [G, W, 'qbr'], [O, E, 'meia'], [L, G, 'qtl'], [O, G, 'qbl'],
-  [L, W, 'cir'], [E, O, 'qtl'], [G, O, 'meia'], [O, E, 'cir'],
-];
-
-/** Moldura da entrada: painel grafite com o mosaico Oniz + o formulário. */
+/** Moldura da entrada: painel grafite com as barras em movimento + o formulário. */
 function Entrada({ titulo, sub, children }: { titulo: string; sub: string; children: ComponentChildren }) {
   return (
     <div class="entrada">
       <div class="entrada-cartao">
         <div class="entrada-marca">
-          <div class="mosaico" aria-hidden="true">
-            {PECAS.map(([bg, fg, f], i) => (
-              <span class="peca" style={{ background: bg }}>
-                <span class="extra"><span class="giro" style={{ animationDelay: `${-((i * 7) % 12) * 1.5}s` }}><i class={'f-' + FORMA[f]} style={{ background: fg }} /></span></span>
-              </span>
-            ))}
-          </div>
+          <div class="entrada-barras"><Barras n={12} w={390} h={220} rotulo /></div>
           <div class="entrada-txt">
             <span class="entrada-logo"><img src="/oniz-logo.webp" alt="Oniz Distribuidora" /></span>
             <div><strong>Merchan</strong><p>Acompanhamento de promotores e da carteira de lojas</p></div>

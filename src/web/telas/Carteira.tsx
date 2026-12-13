@@ -3,7 +3,7 @@ import type { DadosPedido, Eu, ItemCatalogo, Painel, ParCalc } from '../../share
 import { resumoPedido, validarPedido } from '../../shared/carteira.ts';
 import { agrupar, estimarPedido, somaPar } from '../dados.ts';
 import { api, apiCache, ErroApi, pf, titulo } from '../util.ts';
-import { aviso, Carregando, Dialogo, Paginacao, Pill, Tabela, TagCentral, usePaginas } from '../comp.tsx';
+import { aviso, Carregando, Dialogo, Paginacao, Pill, Tabela, TagCentral, usePaginas, Vazio } from '../comp.tsx';
 
 type Acao = { tipo: 'incluir' } | { tipo: 'retirar' | 'transferir' | 'industrias'; par: ParCalc } | null;
 
@@ -34,7 +34,7 @@ function Conteudo({ eu, painel }: { eu: Eu; painel: Painel }) {
   const pgProms = usePaginas(promsVis, sup + '|' + qpn);
   const lojas = atual ? atual.pares.filter((p) => !q || p.nome.toLowerCase().includes(q.toLowerCase()) || p.cod.includes(q)).sort((a, b) => a.nome.localeCompare(b.nome)) : [];
   const pgLojas = usePaginas(lojas, (atual?.k || '') + '|' + q);
-  if (!atual) return <div class="vazio">Nenhum promotor na carteira ainda.</div>;
+  if (!atual) return <Vazio titulo="Nenhum promotor na carteira ainda">A carteira aparece aqui depois que o roteiro for publicado.</Vazio>;
 
   return (
     <>

@@ -1,7 +1,7 @@
 /* Identidade Oniz: laranja #f36f32 / #e2611f, grafite #2f2f2f, Open Sans. Sempre claro.
    Padrão: título da tela 26 · título de bloco 17 · texto 14 · rótulo 12 · número 28 · destaque 44.
    Botões e campos com 40 px de altura; ações de tabela com 32 px. */
-:root{color-scheme:light;--bg:#fff;--soft:#f4f2ef;--line:#ebe8e4;--line2:#dcd8d3;--ink:#2f2f2f;--mute:#6d6f71;--or:#f36f32;--or2:#e2611f;--orc:#fff3ec;--orb:#fcd7c3;--ok:#12845a;--mid:#a87500;--bad:#c8372d;--r:10px;--gut:clamp(14px,2.2vw,32px)}
+:root{color-scheme:light;--bg:#fff;--soft:#f4f2ef;--line:#ebe8e4;--line2:#dcd8d3;--ink:#2f2f2f;--mute:#6d6f71;--or:#f36f32;--or2:#e2611f;--orc:#fff3ec;--orb:#fcd7c3;--ok:#12845a;--mid:#8a6100;--bad:#c8372d;--ok-b:#1f9d6b;--mid-b:#f0b429;--bad-b:#e0533f;--r:10px;--gut:clamp(14px,2.2vw,32px)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:14px/1.5 "Open Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
@@ -23,6 +23,18 @@ header.topo{background:var(--or);color:#fff;padding:8px var(--gut);display:flex;
 .topo select{border:0;border-radius:8px;padding:0 8px;height:34px;min-height:0;font-size:13px;background:#fff;color:var(--ink);width:auto}
 .topo .quem{display:flex;align-items:center;gap:10px;font-size:13px}
 .topo .quem b{font-weight:700}
+.topo .mes-curto,.conta{display:none}
+.conta{position:relative}
+.conta summary{list-style:none;cursor:pointer;width:36px;height:36px;border-radius:50%;background:#fff;color:var(--or2);font-weight:800;font-size:13px;display:grid;place-items:center}
+.conta summary::-webkit-details-marker{display:none}
+.conta-menu{position:absolute;right:0;top:44px;background:#fff;color:var(--ink);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:14px;display:flex;flex-direction:column;gap:4px;min-width:200px;z-index:30;font-size:13px}
+.conta-menu .btn{margin-top:8px}
+@media(max-width:600px){
+  header.topo{flex-wrap:nowrap;gap:10px;padding-block:6px}
+  .logo img{height:30px}.logo span{font-size:15px;padding-left:10px}.logo small{display:none}
+  .topo .mes-longo,.topo .quem{display:none}.topo .mes-curto{display:inline}
+  .conta{display:block}
+}
 .topo .sair{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.55);color:#fff;border-radius:8px;padding:0 12px;height:34px;font-weight:600;font-size:13px}
 nav.abas{padding:0 var(--gut);border-bottom:1px solid var(--line);display:flex;gap:2px;overflow-x:auto;scrollbar-width:thin;background:#fff;position:sticky;top:0;z-index:5}
 nav.abas button{flex:none;border:0;background:none;padding:0 10px;height:46px;font-size:14px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent}
@@ -212,7 +224,7 @@ dialog::backdrop{background:rgba(20,20,20,.5)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2f2f2f;color:#fff;padding:10px 16px;border-radius:var(--r);font-weight:600;font-size:13px;max-width:90vw;z-index:20}
 .senha{font-size:24px;font-weight:800;letter-spacing:.04em;background:var(--orc);border:1px solid var(--orb);border-radius:var(--r);padding:12px 16px;text-align:center;user-select:all}
 
-/* entrada (login): cartão dividido, painel grafite com o mosaico Oniz que gira devagar */
+/* entrada (login): cartão dividido, painel grafite com as barras da meta em movimento */
 .entrada{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;background:#f6efe7 radial-gradient(#e9ddd0 1.5px,transparent 1.5px) 0 0/22px 22px}
 .entrada-cartao{width:min(980px,100%);min-height:560px;display:grid;grid-template-columns:minmax(0,470px) minmax(0,1fr);background:#fff;border-radius:24px;box-shadow:0 24px 70px rgba(60,35,15,.16);overflow:hidden}
 .entrada-marca{position:relative;background:#1f1d1c;color:#fff;overflow:hidden;min-height:300px}
@@ -221,17 +233,13 @@ dialog::backdrop{background:rgba(20,20,20,.5)}
 .entrada-logo img{display:block;width:116px;height:auto}
 .entrada-txt strong{display:block;font-size:42px;font-weight:800;letter-spacing:-.02em;line-height:1}
 .entrada-txt p{margin:10px 0 0;font-size:15px;color:rgba(255,255,255,.75);max-width:300px}
-.mosaico{position:absolute;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,94px);grid-auto-rows:94px}
-.peca{position:relative;overflow:hidden}
-.peca .extra,.peca .giro{position:absolute;inset:0}
-.peca .giro{animation:gira 18s cubic-bezier(.65,0,.35,1) infinite}
-.peca .extra{transition:transform .6s cubic-bezier(.65,0,.35,1)}
-.peca:hover .extra{transform:rotate(90deg)}
-.peca i{position:absolute;inset:0}
-.peca i.f-qtl{border-radius:0 0 100% 0}.peca i.f-qbr{border-radius:100% 0 0 0}.peca i.f-qbl{border-radius:0 100% 0 0}
-.peca i.f-cir{inset:15%;border-radius:50%}.peca i.f-meia{top:50%;border-radius:94px 94px 0 0}.peca i.f-nada{display:none}
-@keyframes gira{0%,18%{transform:rotate(0)}25%,43%{transform:rotate(90deg)}50%,68%{transform:rotate(180deg)}75%,93%{transform:rotate(270deg)}100%{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.peca .giro{animation:none}.peca .extra{transition:none}}
+.entrada-barras{position:absolute;left:40px;right:40px;bottom:40px;display:flex;justify-content:center}
+.entrada-barras svg{width:100%;height:auto;max-height:220px}
+.barra-mov{transform-box:fill-box;transform-origin:bottom;animation:sobe 5s ease-in-out infinite}
+@keyframes sobe{0%,100%{transform:scaleY(var(--a))}50%{transform:scaleY(var(--b))}}
+@media (prefers-reduced-motion:reduce){.barra-mov{animation:none;transform:scaleY(var(--a))}.sk{animation:none}}
+.barras-topo{margin-left:14px;flex:none}
+@media(max-width:900px){.barras-topo{display:none}}
 .entrada-form{padding:56px 64px;display:flex;flex-direction:column;justify-content:center}
 .entrada-form h1{font-size:24px;margin:0}
 .entrada-form .sub{margin:6px 0 20px;font-size:14px}
@@ -246,12 +254,22 @@ dialog::backdrop{background:rgba(20,20,20,.5)}
   .entrada-txt{padding:24px;gap:16px}
   .entrada-txt strong{font-size:32px}.entrada-txt p{display:none}
   .entrada-logo img{width:96px}
-  .mosaico{grid-template-columns:repeat(4,52px);grid-auto-rows:52px}
-  .peca i.f-meia{border-radius:52px 52px 0 0}
+  .entrada-barras{left:auto;right:20px;bottom:20px;width:200px}
   .entrada-form{padding:28px 24px 40px;justify-content:flex-start}
 }
 .lembrar{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
 .carregando{display:grid;place-items:center;min-height:50vh;color:var(--mute)}
+.esqueleto{display:flex;flex-direction:column;gap:12px}
+.sk{display:block;border-radius:12px;background:linear-gradient(90deg,#f1eeea 0,#f8f6f3 40%,#f1eeea 80%) 0 0/200% 100%;animation:brilho 1.4s ease-in-out infinite}
+.sk-titulo{height:30px;width:min(380px,70%)}.sk-linha{height:14px;width:min(240px,50%);margin-bottom:6px}
+.sk-hero{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,2fr);gap:12px}
+.sk-big{height:170px}.sk-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.sk-cards .sk{height:170px}
+.sk-bloco{height:320px}
+@keyframes brilho{0%{background-position:100% 0}100%{background-position:-100% 0}}
+@media(max-width:900px){.sk-hero{grid-template-columns:minmax(0,1fr)}.sk-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.sk-cards .sk{height:110px}}
+.vazio-ilu{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.vazio-ilu b{color:var(--ink);font-size:15px}.vazio-ilu span{max-width:420px;font-size:13px}
+
 .progresso{height:8px;background:var(--soft);border-radius:9px;overflow:hidden}
 .progresso i{display:block;height:100%;background:var(--or);width:40%;animation:vai 1.2s infinite ease-in-out}
 @keyframes vai{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
