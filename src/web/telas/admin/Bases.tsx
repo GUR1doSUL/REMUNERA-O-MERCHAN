@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import type { BaseValores, ItemCatalogo, Par } from '../../../shared/tipos.ts';
+import type { BaseValores, ItemCatalogo, Par, Pendencias } from '../../../shared/tipos.ts';
 import { juntarCatalogo } from '../../../shared/tipos.ts';
 import type { RoteiroLido } from '../../../shared/leitor/bases.ts';
 import { comparar, mesclar, substituir } from '../../../shared/carteira.ts';
@@ -33,6 +33,7 @@ export function Bases({ ctx }: { ctx: Ctx }) {
         <div class="card"><div class="hd"><span>Objetivo</span></div><b>{dados.objetivo ? titulo(nomeMes(dados.objetivo.mes)) : '—'}</b><small>{dados.objetivo ? <>{dados.objetivo.coluna} · enviado em {dataBr(dados.objetivo.enviadoEm)} · {Object.keys(dados.objetivo.v).length} clientes guardados</> : 'ainda não enviado'}</small></div>
         <div class="card"><div class="hd"><span>Centrais</span></div><b>{dados.config.centrais.length}</b><small>{dados.config.centrais.reduce((a, c) => a + c.lojas.length, 0)} lojas vinculadas · editar na aba Centrais</small></div>
       </div>
+      <AvisoPendencias rev={dados.rev} />
       {dados.vendas && dados.objetivo && dados.vendas.mes !== dados.objetivo.mes && <div class="aviso">Atenção: as vendas são de {nomeMes(dados.vendas.mes)} e o objetivo é de {nomeMes(dados.objetivo.mes)}. Suba as duas bases do mesmo mês.</div>}
       <div class="up">
         <CartaoRoteiro ctx={ctx} />
@@ -224,4 +225,22 @@ function Versoes({ ctx }: { ctx: Ctx }) {
       </Tabela>} />
     </section>
   );
+}
+
+/** Resumo das pendências do último cálculo, para não precisar abrir a aba Pendências. */
+function AvisoPendencias({ rev }: { rev: number }) {
+  const [p, setP] = useState<Pendencias | null>(null);
+  useEffect(() => { api<Pendencias>('/admin/obj/pendencias').then(setP).catch(() => setP(null)); }, [rev]);
+  if (!p) return null;
+  const itens: [number, string, string][] = [
+    [p.sobreposicoes.length, 'sobreposição', 'sobreposições'],
+    [p.naoDistribuido.length, 'valor de central sem loja', 'valores de central sem loja'],
+    [p.lojasSemValores.length, 'loja sem valores', 'lojas sem valores'],
+    [p.rvVariosSup.length + p.rvVariosNomes.length, 'promotor com dados divergentes', 'promotores com dados divergentes'],
+    [p.codigosSemNome.length, 'código de indústria sem nome', 'códigos de indústria sem nome'],
+    [(p.cnpjInvalidos || []).length, 'CNPJ inválido', 'CNPJs inválidos'],
+  ];
+  const lista = itens.filter(([n]) => n > 0).map(([n, um, varios]) => `${n} ${n === 1 ? um : varios}`);
+  if (!lista.length) return <div class="sucesso">Nenhuma pendência no último cálculo.</div>;
+  return <div class="aviso aviso-linha"><span><b>Pendências do último cálculo:</b> {lista.join(' · ')}.</span><a class="mini-btn" href="#pendencias">Ver pendências</a></div>;
 }

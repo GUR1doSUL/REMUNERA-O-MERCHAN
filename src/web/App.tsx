@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
-import type { Eu, Painel as TPainel } from '../shared/tipos.ts';
+import type { Eu, Painel as TPainel, Pedido } from '../shared/tipos.ts';
 import { api, apiCache, ErroApi, limparCache, nomeMes, titulo } from './util.ts';
 import { Carregando, Toast } from './comp.tsx';
 import { Login, type Inicio } from './telas/Login.tsx';
 import { Painel } from './telas/Painel.tsx';
 import { Carteira } from './telas/Carteira.tsx';
 import { Pedidos } from './telas/Pedidos.tsx';
-import { AdminArea, type TelaAdmin } from './telas/admin/AdminArea.tsx';
+import { AdminArea, atualizarFormatoSePreciso, type TelaAdmin } from './telas/admin/AdminArea.tsx';
 
 type Tela = 'painel' | 'carteira' | 'pedidos' | TelaAdmin;
 const TELAS_ADMIN: [TelaAdmin, string][] = [['aprovacoes', 'Aprovações'], ['bases', 'Bases'], ['centrais', 'Centrais'], ['industrias', 'Indústrias'], ['usuarios', 'Usuários'], ['pendencias', 'Pendências']];
+
+// Pedidos respondidos desde a última vez que a pessoa abriu "Pedidos" (guardado só neste aparelho).
+const chaveVisto = (id: number) => `merchan:pedidos-vistos:${id}`;
+const lerVisto = (id: number) => { try { return localStorage.getItem(chaveVisto(id)); } catch { return null; } };
+const marcarVisto = (id: number) => { try { localStorage.setItem(chaveVisto(id), new Date().toISOString()); } catch { /* sem armazenamento: só não lembra */ } };
 
 const telaDoEndereco = (): Tela => (location.hash.replace('#', '') || 'painel') as Tela;
 
@@ -20,6 +25,7 @@ export function App() {
   const [erroPainel, setErroPainel] = useState('');
   const [tela, setTela] = useState<Tela>(telaDoEndereco());
   const [aguardando, setAguardando] = useState(0);
+  const [respondidos, setRespondidos] = useState<Pedido[]>([]);
 
   const carregarInicio = useCallback(async () => {
     setInicio(await api<Inicio>('/inicio'));
@@ -45,10 +51,15 @@ export function App() {
   }, []);
 
   const carregarPendentes = useCallback(async () => {
-    if (!eu || eu.papel === 'supervisor') return;
+    if (!eu) return;
     try {
-      const r = await api<{ pedidos: { status: string }[] }>('/pedidos');
-      setAguardando(r.pedidos.filter((p) => p.status === 'aguardando').length);
+      const r = await api<{ pedidos: Pedido[] }>('/pedidos');
+      if (eu.papel !== 'supervisor') setAguardando(r.pedidos.filter((p) => p.status === 'aguardando').length);
+      if (eu.papel !== 'admin') {
+        const visto = lerVisto(eu.id);
+        if (!visto) { marcarVisto(eu.id); setRespondidos([]); return; } // primeiro acesso: não avisa do passado
+        setRespondidos(r.pedidos.filter((p) => p.autorId === eu.id && (p.status === 'aprovado' || p.status === 'recusado') && (p.decididoEm || '') > visto));
+      }
     } catch { /* */ }
   }, [eu]);
 
@@ -57,6 +68,7 @@ export function App() {
     carregarPainel();
   }, [eu]);
   useEffect(() => { carregarPendentes(); }, [eu, tela]);
+  useEffect(() => { if (eu?.papel === 'admin') atualizarFormatoSePreciso(painel, carregarPainel); }, [eu, painel]);
 
   // atualiza o painel ao voltar para a aba (barato: 304 quando nada mudou)
   useEffect(() => {
@@ -66,6 +78,7 @@ export function App() {
   }, [eu, carregarPainel]);
 
   const ir = (t: Tela) => { location.hash = t === 'painel' ? '' : t; setTela(t); window.scrollTo(0, 0); };
+  useEffect(() => { if (eu && tela === 'pedidos' && eu.papel !== 'admin') { marcarVisto(eu.id); setRespondidos([]); } }, [eu, tela]);
   const sair = async () => { await api('/sair', { method: 'POST' }).catch(() => {}); limparCache(); setEu(null); setPainel(null); carregarInicio(); };
 
   if (eu === undefined) return <Carregando />;
@@ -88,10 +101,18 @@ export function App() {
         {abas.map(([t, n]) => (
           <button type="button" aria-current={telaValida === t ? 'page' : undefined} onClick={() => ir(t)}>
             {n}{(t === 'aprovacoes' || (t === 'pedidos' && eu.papel === 'gerente')) && aguardando ? <span class="badge">{aguardando}</span> : null}
+            {t === 'pedidos' && respondidos.length ? <span class="badge ok" title="Pedidos seus respondidos">{respondidos.length}</span> : null}
           </button>
         ))}
       </nav>
       <main>
+        {respondidos.length > 0 && telaValida !== 'pedidos' && (() => {
+          const ap = respondidos.filter((p) => p.status === 'aprovado').length, rc = respondidos.length - ap;
+          return <div class="aviso-pedidos" role="status">
+            <span><b>{respondidos.length === 1 ? 'Um pedido seu foi respondido' : `${respondidos.length} pedidos seus foram respondidos`}</b>: {[ap ? `${ap} aprovado${ap > 1 ? 's' : ''}` : '', rc ? `${rc} recusado${rc > 1 ? 's' : ''}` : ''].filter(Boolean).join(' e ')}.</span>
+            <span class="acoes-linha"><button type="button" class="mini-btn" onClick={() => ir('pedidos')}>Ver pedidos</button><button type="button" class="mini-btn" aria-label="Dispensar aviso" onClick={() => { marcarVisto(eu.id); setRespondidos([]); }}>✕</button></span>
+          </div>;
+        })()}
         {telaValida === 'painel' && <Painel eu={eu} painel={painel} erro={erroPainel} fechado={false} />}
         {telaValida === 'carteira' && <Carteira eu={eu} painel={painel} erro={erroPainel} />}
         {telaValida === 'pedidos' && <Pedidos eu={eu} painel={painel} mudou={carregarPendentes} />}
