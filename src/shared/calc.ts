@@ -197,7 +197,16 @@ export function montarPaineis(res: Resultado, config: Config, vendas: BaseValore
     for (const k in o) if (o[k]) x[k] = Math.round(o[k] * 100) / 100;
     return x;
   };
-  const montar = (pares: ParCalc[]): Painel => {
+  const cnpjCentral = new Map(config.centrais.map((c) => [c.cod, c.cnpj]));
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  const resumoCentrais = (pares: ParCalc[] | null) => {
+    const da = pares ? new Set(pares.flatMap((p) => [p.centralCod || '', p.cod])) : null;
+    return res.centrais.filter((c) => !da || da.has(c.cod)).map((c) => ({
+      cod: c.cod, nome: c.nome, cnpj: cnpjCentral.get(c.cod) || '', rede: c.rede, naCarteira: c.naCarteira, lojas: c.lojas.length,
+      o: r2(c.o), r: r2(c.r), oDistr: r2(c.oDistr), rDistr: r2(c.rDistr),
+    }));
+  };
+  const montar = (pares: ParCalc[], todas: boolean): Painel => {
     const lojas: Painel['lojas'] = {};
     for (const p of pares) {
       if (lojas[p.cod]) continue;
@@ -218,10 +227,11 @@ export function montarPaineis(res: Resultado, config: Config, vendas: BaseValore
       pares: pares.map((p) => ({ ...p, o: arred(p.o), r: arred(p.r), ro: Math.round(p.ro * 100) / 100, rr: Math.round(p.rr * 100) / 100 })),
       lojas,
       centraisLojas: centraisCods,
+      centrais: resumoCentrais(todas ? null : pares),
     };
   };
-  const geral = montar(res.pares);
+  const geral = montar(res.pares, true);
   const porSup: Record<string, Painel> = {};
-  for (const s of sups) porSup[s.cod] = montar(res.pares.filter((p) => p.sup === s.cod));
+  for (const s of sups) porSup[s.cod] = montar(res.pares.filter((p) => p.sup === s.cod), false);
   return { geral, porSup };
 }

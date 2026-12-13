@@ -4,6 +4,7 @@
 export type Par = {
   rv: string; // código da região de venda do promotor (RV)
   prom: string; // nome do promotor
+  promCod?: string; // código de pessoa do promotor no Ephesus (cd_pessoa_regiao_venda)
   sup: string; // código do supervisor (cd_pessoa_regiao_venda_superior)
   supNome: string;
   ger: string; // gerente (nome curto, ex.: LEONARDO)
@@ -99,6 +100,8 @@ export type Painel = {
   /** valores próprios por loja e indústria (sem rateio), para a prévia dos pedidos */
   lojas: Record<string, { cnpj: string; b: Record<string, [number, number]> }>;
   centraisLojas: string[]; // códigos de lojas que são centrais (ficam com zero)
+  /** Centrais cadastradas (geral: todas; supervisor: as que mandam rateio para a equipe). Valores da própria central. */
+  centrais?: { cod: string; nome: string; cnpj: string; rede: string; naCarteira: boolean; lojas: number; o: number; r: number; oDistr: number; rDistr: number }[];
 };
 
 export type TipoPedido = 'incluir' | 'retirar' | 'transferir' | 'industrias';
@@ -128,4 +131,4 @@ export type Pedido = {
 export type Papel = 'admin' | 'gerente' | 'supervisor';
 export type Eu = { id: number; nome: string; papel: Papel; sup: string | null };
 
-export const FORMATO_PAINEL = 2;
+export const FORMATO_PAINEL = 3;

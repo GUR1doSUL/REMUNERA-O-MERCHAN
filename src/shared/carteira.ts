@@ -14,8 +14,8 @@ export function substituir(_atual: Par[], novo: Par[]): Par[] {
  */
 export function mesclar(atual: Par[], novo: Par[]): Par[] {
   const lojasNovas = new Set(novo.map((p) => p.cod));
-  const metaRv = new Map<string, Pick<Par, 'prom' | 'sup' | 'supNome' | 'ger'>>();
-  for (const p of novo) if (!metaRv.has(p.rv)) metaRv.set(p.rv, { prom: p.prom, sup: p.sup, supNome: p.supNome, ger: p.ger });
+  const metaRv = new Map<string, Pick<Par, 'prom' | 'promCod' | 'sup' | 'supNome' | 'ger'>>();
+  for (const p of novo) if (!metaRv.has(p.rv)) metaRv.set(p.rv, { prom: p.prom, ...(p.promCod ? { promCod: p.promCod } : {}), sup: p.sup, supNome: p.supNome, ger: p.ger });
   const mantidos = atual.filter((p) => !lojasNovas.has(p.cod)).map((p) => ({ ...p, ...(metaRv.get(p.rv) || {}) }));
   return ordenar([...mantidos, ...novo.map((p) => ({ ...p }))]);
 }
@@ -101,7 +101,7 @@ export function aplicarPedido(pares: Par[], d: DadosPedido): Par[] {
   if (erro) throw new Error(erro);
   const meta = (rv: string) => {
     const p = pares.find((x) => x.rv === rv)!;
-    return { rv: p.rv, prom: p.prom, sup: p.sup, supNome: p.supNome, ger: p.ger };
+    return { rv: p.rv, prom: p.prom, ...(p.promCod ? { promCod: p.promCod } : {}), sup: p.sup, supNome: p.supNome, ger: p.ger };
   };
   switch (d.tipo) {
     case 'incluir':

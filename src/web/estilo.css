@@ -91,7 +91,8 @@ select:hover,input:hover,textarea:hover{border-color:#c9c4be}
 .seg{display:inline-flex;gap:4px;background:var(--soft);border-radius:var(--r);padding:4px;margin-bottom:12px;flex-wrap:wrap}
 .seg button{border:0;background:none;border-radius:8px;height:32px;padding:0 14px;font-size:13px;font-weight:600;color:var(--mute)}
 .seg button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.08)}
-.linha-titulo .seg,.drop .seg{margin:0;align-self:flex-start}
+.linha-titulo .seg,.drop .seg,.aba-topo .seg{margin:0;align-self:flex-start}
+.aba-topo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
 
 /* paginação */
 .paginacao{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:12px;margin-top:10px;font-size:13px;color:var(--mute)}
