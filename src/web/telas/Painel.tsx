@@ -9,7 +9,18 @@ type Aba = 'sup' | 'prom' | 'loja' | 'rede' | 'ind';
 type Celula = string | number;
 /** Gap = objetivo − realizado (negativo: passou do objetivo). */
 const gap = (o: number, r: number) => Math.round((o - r) * 100) / 100;
+/** "falta R$ 8 mil" / "bateu (+R$ 2 mil)". */
+const faltaTxt = (o: number, r: number) => (o - r > 0.5 ? `falta ${brlCurto(o - r)}` : o ? `bateu${r - o >= 1 ? ` (+${brlCurto(r - o)})` : ''}` : '');
 const num = (v: string) => (/^\d{1,15}$/.test(v) ? Number(v) : v);
+
+/** Dias úteis (seg–sex) do mês até a data das vendas, inclusive. */
+export function diasUteisDecorridos(ate: string) {
+  if (!ate) return 0;
+  const d = new Date(ate + 'T12:00:00');
+  let n = 0;
+  for (let x = new Date(d.getFullYear(), d.getMonth(), 1, 12); x <= d; x = new Date(x.getTime() + 86400000)) if (x.getDay() !== 0 && x.getDay() !== 6) n++;
+  return n;
+}
 
 /** Dias úteis (seg–sex) que faltam no mês depois da data das vendas. */
 function diasUteisRestantes(ate: string) {
@@ -42,6 +53,9 @@ function Conteudo({ eu, painel, fechado }: { eu: Eu; painel: TPainel; fechado: b
   const lojas = new Set(cs.map((p) => p.cod)).size;
   const falta = Math.max(0, t.o - t.r);
   const dias = fechado ? 0 : diasUteisRestantes(painel.vendasAte);
+  const decorridos = diasUteisDecorridos(painel.vendasAte);
+  // projeção: no ritmo dos dias úteis que já passaram, onde o mês fecha
+  const projecao = dias && decorridos && t.o ? (t.r / decorridos) * (decorridos + dias) : 0;
   const maxP = Math.max(130, ...porProm.map((g) => g.p));
   const cidades = useMemo(() => [...new Set(painel.pares.map((p) => p.cid).filter(Boolean))].sort(), [painel]);
   const promOpts = useMemo(() => agrupar(painel.pares.filter((p) => !f.sup || p.sup === f.sup), (p) => p.rv, (p) => p.prom).sort((a, b) => a.nome.localeCompare(b.nome)), [painel, f.sup]);
@@ -61,7 +75,7 @@ function Conteudo({ eu, painel, fechado }: { eu: Eu; painel: TPainel; fechado: b
       xl: [titulo(g.pares[0].supNome), num(g.pares[0].sup), num(g.k), g.pares[0].promCod ? num(g.pares[0].promCod) : '', titulo(g.nome), new Set(g.pares.map((p) => p.cod)).size, ...fim(g.o, g.r, g.p)], el: () => (
       <tr class="clic" onClick={() => { set('rv', g.k); setAba('loja'); }}>
         <td><b>{titulo(g.nome)}</b><br /><span class="muted">RV {g.k}{g.pares[0].promCod ? ` · cód. ${g.pares[0].promCod}` : ''}</span></td>
-        <td>{titulo(g.pares[0].supNome)} · {new Set(g.pares.map((p) => p.cod)).size} lojas</td>{celulas(g)}
+        <td>{titulo(g.pares[0].supNome)} · {new Set(g.pares.map((p) => p.cod)).size} lojas<br /><span class="muted">{faltaTxt(g.o, g.r)}</span></td>{celulas(g)}
       </tr>) }));
     if (aba === 'loja') return cs.map((x) => { const v = somaPar(x, ind); const p = pct(v.r, v.o); return { k: x.rv + '|' + x.cod, o: v.o, r: v.r, p,
       xl: [titulo(x.supNome), num(x.rv), titulo(x.prom), num(x.cod), x.nome, x.cnpj.padStart(14, '0'), x.cid, x.rede, x.ro || x.rr ? `${x.centralCod || ''} ${x.central || ''}`.trim() : '', x.mar ? x.mar.map((c) => nomeInd[c] || c).join(', ') : 'Todas', ...fim(v.o, v.r, p)], el: () => (
@@ -139,6 +153,9 @@ function Conteudo({ eu, painel, fechado }: { eu: Eu; painel: TPainel; fechado: b
           <span class="pct">{pf(t.p)}</span>
           <div class="bar" role="img" aria-label={`${pf(t.p)} do objetivo`}><span style={{ width: `${Math.min(t.p, 100)}%` }} /></div>
           <div class="row"><span>Realizado <b>{brlCurto(t.r)}</b></span><span>Objetivo <b>{brlCurto(t.o)}</b></span></div>
+          {projecao > 0 && <div class="proj" title={`Realizado até ${dataBr(painel.vendasAte)} (${decorridos} dias úteis) projetado para os ${decorridos + dias} dias úteis do mês.`}>
+            No ritmo atual, o mês fecha em <b style={{ color: corPct(pct(projecao, t.o)) }}>{pf(pct(projecao, t.o))}</b> <span class="muted">({brlCurto(projecao)})</span>
+          </div>}
         </div>
         <div class="cards">
           <div class="card">
@@ -194,6 +211,7 @@ function Conteudo({ eu, painel, fechado }: { eu: Eu; painel: TPainel; fechado: b
               <span class="nm" title={g.nome}>{titulo(g.nome)}</span>
               <span class="tr"><i style={{ width: `${(g.p / maxP) * 100}%`, background: corPct(g.p) }} /><em style={{ left: `${(100 / maxP) * 100}%` }} /></span>
               <span class="v" style={{ color: corPct(g.p) }}>{pf(g.p)}</span>
+              <span class="f">{faltaTxt(g.o, g.r)}</span>
             </button>
           ))}
           {!porProm.length && <p class="muted">Nenhum promotor neste filtro.</p>}

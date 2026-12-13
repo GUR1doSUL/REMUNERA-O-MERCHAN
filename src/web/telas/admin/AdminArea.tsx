@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { Painel } from '../../../shared/tipos.ts';
+import { FORMATO_PAINEL, type Painel } from '../../../shared/tipos.ts';
 import { carregarAdmin, publicar, type DadosAdmin, type Publicacao } from '../../admin.ts';
 import { ErroApi } from '../../util.ts';
 import { aviso, Carregando } from '../../comp.tsx';
@@ -21,6 +21,26 @@ export type Ctx = {
 };
 
 let cache: DadosAdmin | null = null;
+let atualizandoFormato = false;
+
+/**
+ * Painéis montados por uma versão antiga do site (FORMATO_PAINEL menor): o navegador do admin
+ * monta de novo com os mesmos dados. Nenhum número muda; só entram as informações novas.
+ */
+export async function atualizarFormatoSePreciso(painel: Painel | null, publicou: () => void) {
+  if (!painel || atualizandoFormato || (painel.v || 0) >= FORMATO_PAINEL) return;
+  atualizandoFormato = true;
+  try {
+    const d = cache || await carregarAdmin();
+    if (!d.pares.length) return;
+    cache = await publicar(d, {});
+    publicou();
+    aviso('Painéis atualizados para a versão nova do site (mesmos dados).');
+  } catch (e) {
+    console.error(e);
+    atualizandoFormato = false;
+  }
+}
 
 export function AdminArea({ tela, painel, publicou }: { tela: TelaAdmin; painel: Painel | null; publicou: () => void }) {
   const [dados, setDados] = useState<DadosAdmin | null>(cache);
@@ -31,6 +51,7 @@ export function AdminArea({ tela, painel, publicou }: { tela: TelaAdmin; painel:
     catch (e) { console.error(e); setErro(e instanceof ErroApi ? e.message : 'Não consegui carregar os dados do administrador. ' + (e instanceof Error ? e.message : '')); }
   };
   useEffect(() => { if (!cache) recarregar(); }, []);
+
 
   if (erro) return <div class="erro">{erro} <button type="button" class="mini-btn" onClick={recarregar}>Tentar de novo</button></div>;
   if (!dados) return <Carregando texto="Carregando as bases…" />;
