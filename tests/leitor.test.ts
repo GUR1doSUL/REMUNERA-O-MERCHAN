@@ -23,6 +23,7 @@ test('lê roteiro, vendas, objetivo e centrais fictícios e calcula', async () =
   const pares = [...leo.pares, ...fer.pares];
   assert.ok(pares.length >= 90);
   assert.ok(pares.every((p) => p.ger === 'LEONARDO' || p.ger === 'FERNANDO'));
+  assert.ok(pares.every((p) => p.promCod && /^\d+$/.test(p.promCod)), 'guarda o código de pessoa do promotor');
   const centrais = await lerCentraisBaseAntiga(await arq('BASE_ANTIGA.xlsx'));
   assert.equal(centrais.length, 1);
   assert.equal(centrais[0].lojas.length, 4);

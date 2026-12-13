@@ -5,7 +5,11 @@ import { baixar, brl, brlCurto, corPct, dataBr, iniciais, nomeMes, pct, pf, titu
 import { Carregando, Icone, Mini, Paginacao, Pill, Tabela, TagCentral, usePaginas } from '../comp.tsx';
 import { gerarXlsx } from '../xlsx.ts';
 
-type Aba = 'prom' | 'loja' | 'rede' | 'ind';
+type Aba = 'sup' | 'prom' | 'loja' | 'rede' | 'ind';
+type Celula = string | number;
+/** Gap = objetivo − realizado (negativo: passou do objetivo). */
+const gap = (o: number, r: number) => Math.round((o - r) * 100) / 100;
+const num = (v: string) => (/^\d{1,15}$/.test(v) ? Number(v) : v);
 
 /** Dias úteis (seg–sex) que faltam no mês depois da data das vendas. */
 function diasUteisRestantes(ate: string) {
@@ -25,6 +29,7 @@ export function Painel({ eu, painel, erro, fechado }: { eu: Eu; painel: TPainel 
 
 function Conteudo({ eu, painel, fechado }: { eu: Eu; painel: TPainel; fechado: boolean }) {
   const [f, setF] = useState<Filtros>(FILTROS_VAZIOS);
+  const verSups = eu.papel !== 'supervisor' && painel.sups.length > 1;
   const [aba, setAba] = useState<Aba>('prom');
   const [ord, setOrd] = useState<'p' | 'o' | 'r'>('p');
   const ordenarL = <T extends { o: number; r: number; p: number }>(l: T[]) => [...l].sort((a, b) => (ord === 'p' ? b.p - a.p : ord === 'o' ? b.o - a.o : b.r - a.r));
@@ -42,24 +47,36 @@ function Conteudo({ eu, painel, fechado }: { eu: Eu; painel: TPainel; fechado: b
   const promOpts = useMemo(() => agrupar(painel.pares.filter((p) => !f.sup || p.sup === f.sup), (p) => p.rv, (p) => p.prom).sort((a, b) => a.nome.localeCompare(b.nome)), [painel, f.sup]);
   const supSel = painel.sups.find((s) => s.cod === f.sup);
   const pgBarras = usePaginas(porProm, JSON.stringify(f));
-  const linhasAba: { k: string; o: number; r: number; p: number; el: () => preact.JSX.Element }[] = useMemo(() => {
-    if (aba === 'prom') return porProm.map((g) => ({ k: g.k, o: g.o, r: g.r, p: g.p, el: () => (
+  const linhasAba: { k: string; o: number; r: number; p: number; xl: Celula[]; el: () => preact.JSX.Element }[] = useMemo(() => {
+    const fim = (o: number, r: number, p: number): Celula[] => [round(o), round(r), gap(o, r), Math.round(p * 100) / 10000];
+    if (aba === 'sup') return agrupar(cs, (p) => p.sup, (p) => p.supNome, ind).map((g) => {
+      const proms = new Set(g.pares.map((p) => p.rv)).size, nl = new Set(g.pares.map((p) => p.cod)).size;
+      return { k: g.k, o: g.o, r: g.r, p: g.p, xl: [num(g.k), titulo(g.nome), g.pares[0].ger, proms, nl, ...fim(g.o, g.r, g.p)], el: () => (
+        <tr class="clic" onClick={() => { set('sup', g.k); setAba('prom'); }}>
+          <td><b>{titulo(g.nome)}</b><br /><span class="muted">cód. {g.k} · {g.pares[0].ger}</span></td>
+          <td>{proms} promotores · {nl} lojas</td>{celulas(g)}
+        </tr>) };
+    });
+    if (aba === 'prom') return porProm.map((g) => ({ k: g.k, o: g.o, r: g.r, p: g.p,
+      xl: [titulo(g.pares[0].supNome), num(g.pares[0].sup), num(g.k), g.pares[0].promCod ? num(g.pares[0].promCod) : '', titulo(g.nome), new Set(g.pares.map((p) => p.cod)).size, ...fim(g.o, g.r, g.p)], el: () => (
       <tr class="clic" onClick={() => { set('rv', g.k); setAba('loja'); }}>
-        <td><b>{titulo(g.nome)}</b><br /><span class="muted">RV {g.k}</span></td>
+        <td><b>{titulo(g.nome)}</b><br /><span class="muted">RV {g.k}{g.pares[0].promCod ? ` · cód. ${g.pares[0].promCod}` : ''}</span></td>
         <td>{titulo(g.pares[0].supNome)} · {new Set(g.pares.map((p) => p.cod)).size} lojas</td>{celulas(g)}
       </tr>) }));
-    if (aba === 'loja') return cs.map((x) => { const v = somaPar(x, ind); const p = pct(v.r, v.o); return { k: x.rv + '|' + x.cod, o: v.o, r: v.r, p, el: () => (
+    if (aba === 'loja') return cs.map((x) => { const v = somaPar(x, ind); const p = pct(v.r, v.o); return { k: x.rv + '|' + x.cod, o: v.o, r: v.r, p,
+      xl: [titulo(x.supNome), num(x.rv), titulo(x.prom), num(x.cod), x.nome, x.cnpj.padStart(14, '0'), x.cid, x.rede, x.ro || x.rr ? `${x.centralCod || ''} ${x.central || ''}`.trim() : '', x.mar ? x.mar.map((c) => nomeInd[c] || c).join(', ') : 'Todas', ...fim(v.o, v.r, p)], el: () => (
       <tr>
         <td><b>{x.nome}</b><br /><span class="muted">{x.cod} · {x.cid}</span>{x.ro ? <><br /><TagCentral p={x} /></> : null}</td>
         <td>{titulo(x.prom)}<br />{tags(x)}</td>{celulas({ o: v.o, r: v.r, p })}
       </tr>) }; });
-    if (aba === 'rede') return agrupar(cs, (p) => p.rede || 'Sem rede', (p) => p.rede || 'Sem rede', ind).map((g) => ({ k: g.k, o: g.o, r: g.r, p: g.p, el: () => (
+    if (aba === 'rede') return agrupar(cs, (p) => p.rede || 'Sem rede', (p) => p.rede || 'Sem rede', ind).map((g) => ({ k: g.k, o: g.o, r: g.r, p: g.p,
+      xl: [g.nome, new Set(g.pares.map((p) => p.cod)).size, ...fim(g.o, g.r, g.p)], el: () => (
       <tr><td><b>{g.nome}</b></td><td>{new Set(g.pares.map((p) => p.cod)).size} lojas{g.k !== 'Sem rede' ? ' · com central de compras' : ''}</td>{celulas(g)}</tr>) }));
     return painel.ind.map(([c, n]) => {
       let o = 0, r = 0, k = 0;
       for (const p of cs) if (p.eff.includes(c)) { o += p.o[c] || 0; r += p.r[c] || 0; k++; }
       return { c, n, o, r, k, p: pct(r, o) };
-    }).filter((x) => x.k).map((x) => ({ k: x.c, o: x.o, r: x.r, p: x.p, el: () => (
+    }).filter((x) => x.k).map((x) => ({ k: x.c, o: x.o, r: x.r, p: x.p, xl: [num(x.c), x.n, x.k, ...fim(x.o, x.r, x.p)], el: () => (
       <tr class="clic" onClick={() => set('ind', x.c)}><td><b>{x.n}</b></td><td>{x.k} lojas atendidas</td>{celulas(x)}</tr>) }));
   }, [aba, cs, porProm, ind, painel]);
   const pgTabela = usePaginas(ordenarL(linhasAba), `${aba}|${ord}|${JSON.stringify(f)}`);
@@ -69,18 +86,41 @@ function Conteudo({ eu, painel, fechado }: { eu: Eu; painel: TPainel; fechado: b
   const celulas = (g: { o: number; r: number; p: number }) => <><td class="n">{brl(g.o)}</td><td class="n">{brl(g.r)}</td><td class="n"><Mini p={g.p} /><Pill p={g.p} /></td></>;
   const tags = (p: ParCalc) => (p.mar && p.mar.length ? p.mar.map((c) => <span class="tag">{nomeInd[c] || c}</span>) : <span class="tag or">Todas</span>);
 
+  const CAB_ABA: Record<Aba, { nome: string; cab: string[]; larg: number[]; fmt: string }> = {
+    sup: { nome: 'Supervisores', cab: ['Código supervisor', 'Supervisor', 'Gerente', 'Promotores', 'Lojas'], larg: [14, 34, 14, 11, 9], fmt: 'i..ii' },
+    prom: { nome: 'Promotores', cab: ['Supervisor', 'Código supervisor', 'RV', 'Código promotor', 'Promotor', 'Lojas'], larg: [30, 14, 8, 14, 32, 8], fmt: '.iii.i' },
+    loja: { nome: 'Lojas', cab: ['Supervisor', 'RV', 'Promotor', 'Código cliente', 'Loja', 'CNPJ', 'Cidade', 'Rede', 'Central do rateio', 'Indústrias'], larg: [28, 8, 28, 12, 36, 16, 18, 12, 28, 30], fmt: '.i.i......' },
+    rede: { nome: 'Redes', cab: ['Rede', 'Lojas'], larg: [20, 8], fmt: '.i' },
+    ind: { nome: 'Indústrias', cab: ['Código indústria', 'Indústria', 'Atendimentos'], larg: [14, 28, 12], fmt: 'i.i' },
+  };
+  const exportarAba = async () => {
+    const c = CAB_ABA[aba];
+    const linhas: Celula[][] = [[...c.cab, 'Objetivo', 'Realizado', 'Gap (objetivo − realizado)', '% Atingimento'], ...ordenarL(linhasAba).map((l) => l.xl)];
+    const filtro = [supSel ? titulo(supSel.nome) : '', f.ind ? nomeInd[f.ind] : ''].filter(Boolean).join(' - ');
+    baixar(`Merchan ${c.nome} ${nomeMes(painel.mes)}${filtro ? ' - ' + filtro : ''}.xlsx`, await gerarXlsx([{ nome: c.nome, linhas, larguras: [...c.larg, 14, 14, 16, 12], formatos: c.fmt + 'vvvp' }]));
+  };
+
   const exportar = async () => {
     const inds = painel.ind;
+    const centralPorCod = new Map((painel.centrais || []).map((c) => [c.cod, c]));
     const linhas: (string | number)[][] = [[
-      'SUPERVISOR', 'GERENTE', 'RV', 'PROMOTOR', 'CODIGO CLIENTE', 'CLIENTE', 'CNPJ', 'CIDADE', 'REDE', 'INDUSTRIAS', 'Objetivo TOTAL', 'Realizado TOTAL', '% Atingimento', 'Central do rateio', 'Rateio central (objetivo)', 'Rateio central (realizado)',
+      'SUPERVISOR', 'GERENTE', 'RV', 'PROMOTOR', 'CODIGO CLIENTE', 'CLIENTE', 'CNPJ', 'CIDADE', 'REDE', 'COMPRA CENTRALIZADA', 'INDUSTRIAS', 'Objetivo TOTAL', 'Realizado TOTAL', '% Atingimento', 'Central do rateio', 'Rateio central (objetivo)', 'Rateio central (realizado)', 'Objetivo da central (antes do rateio)', 'Realizado da central (antes do rateio)',
       ...inds.flatMap(([, n]) => [`Objetivo ${n}`, `Realizado ${n}`]),
     ]];
     for (const p of cs) {
       const v = somaPar(p);
-      linhas.push([p.supNome, p.ger, Number(p.rv) || p.rv, p.prom, Number(p.cod) || p.cod, p.nome, p.cnpj.padStart(14, '0'), p.cid, p.rede, p.mar ? p.mar.map((c) => nomeInd[c] || c).join(', ') : 'Todas', round(v.o), round(v.r), round(pct(v.r, v.o)) / 100, p.ro || p.rr ? `${p.centralCod || ''} ${p.central || ''}`.trim() : '', round(p.ro), round(p.rr),
+      const cen = centralPorCod.get(p.cod);
+      linhas.push([p.supNome, p.ger, Number(p.rv) || p.rv, p.prom, Number(p.cod) || p.cod, p.nome, p.cnpj.padStart(14, '0'), p.cid, p.rede, cen ? 'sim - central' : p.rede ? 'sim' : '', p.mar ? p.mar.map((c) => nomeInd[c] || c).join(', ') : 'Todas', round(v.o), round(v.r), Math.round(pct(v.r, v.o) * 100) / 10000, p.ro || p.rr ? `${p.centralCod || ''} ${p.central || ''}`.trim() : '', round(p.ro), round(p.rr), cen ? cen.o : '', cen ? cen.r : '',
         ...inds.flatMap(([c]) => [round(p.o[c] || 0), round(p.r[c] || 0)])]);
     }
-    baixar(`Merchan ${nomeMes(painel.mes)}.xlsx`, await gerarXlsx([{ nome: 'Base de clientes', linhas, larguras: [28, 12, 8, 28, 12, 36, 16, 18, 14, 30, 14, 14, 10, 28, 14, 14] }]));
+    // centrais cadastradas que não estão no roteiro: entram no fim, com o valor da própria central à parte
+    // (o valor já foi dividido entre as lojas acima; por isso Objetivo/Realizado TOTAL ficam em zero)
+    const naLista = new Set(cs.map((p) => p.cod));
+    for (const c of painel.centrais || []) {
+      if (naLista.has(c.cod)) continue;
+      linhas.push(['', '', '', '', Number(c.cod) || c.cod, c.nome, c.cnpj.padStart(14, '0'), '', c.rede, 'sim - central', `central de compras · ${c.lojas} loja(s) na carteira`, 0, 0, '', '', 0, 0, c.o, c.r, ...inds.flatMap(() => [0, 0])]);
+    }
+    baixar(`Merchan ${nomeMes(painel.mes)}.xlsx`, await gerarXlsx([{ nome: 'Base de clientes', linhas, larguras: [28, 12, 8, 28, 12, 36, 16, 18, 10, 16, 30, 14, 14, 10, 28, 14, 14, 16, 16], formatos: '..i.i......vvp' }]));
   };
 
   return (
@@ -90,7 +130,7 @@ function Conteudo({ eu, painel, fechado }: { eu: Eu; painel: TPainel; fechado: b
           <h1>{tituloTela} em {nomeMes(painel.mes) || 'andamento'}</h1>
           <p class="sub">{fechado ? 'Mês fechado · ' : ''}Atualizado em {dataBr(painel.geradoEm)}{painel.vendasAte ? ` · vendas até ${dataBr(painel.vendasAte)}` : ''}</p>
         </div>
-        <button type="button" class="btn sec" onClick={exportar}>Baixar Excel</button>
+        <button type="button" class="btn sec" onClick={exportar}>Baixar base completa</button>
       </div>
 
       <div class="hero">
@@ -163,13 +203,16 @@ function Conteudo({ eu, painel, fechado }: { eu: Eu; painel: TPainel; fechado: b
       </section>
 
       <section class="bloco">
-        <div class="seg">{([['prom', 'Promotores'], ['loja', 'Lojas'], ['rede', 'Redes'], ['ind', 'Indústrias']] as [Aba, string][]).map(([a, n]) =>
-          <button type="button" aria-pressed={aba === a} onClick={() => setAba(a)}>{n}</button>)}</div>
+        <div class="aba-topo">
+          <div class="seg">{(([...(verSups ? [['sup', 'Supervisores']] : []), ['prom', 'Promotores'], ['loja', 'Lojas'], ['rede', 'Redes'], ['ind', 'Indústrias']]) as [Aba, string][]).map(([a, n]) =>
+            <button type="button" aria-pressed={aba === a} onClick={() => setAba(a)}>{n}</button>)}</div>
+          <button type="button" class="btn sec pq" onClick={exportarAba} disabled={!linhasAba.length}>Baixar Excel de {CAB_ABA[aba].nome.toLowerCase()}</button>
+        </div>
 
-        <Tabela cab={cab(...({ prom: ['Promotor', 'Supervisor · lojas'], loja: ['Loja', 'Promotor · indústrias'], rede: ['Rede', 'Lojas'], ind: ['Indústria', 'Atendimentos'] } as Record<Aba, [string, string]>)[aba])}>
+        <Tabela cab={cab(...({ sup: ['Supervisor', 'Equipe'], prom: ['Promotor', 'Supervisor · lojas'], loja: ['Loja', 'Promotor · indústrias'], rede: ['Rede', 'Lojas'], ind: ['Indústria', 'Atendimentos'] } as Record<Aba, [string, string]>)[aba])}>
           {pgTabela.itens.map((l) => l.el())}
         </Tabela>
-        <Paginacao pg={pgTabela} nome={{ prom: 'promotores', loja: 'lojas', rede: 'redes', ind: 'indústrias' }[aba]} />
+        <Paginacao pg={pgTabela} nome={{ sup: 'supervisores', prom: 'promotores', loja: 'lojas', rede: 'redes', ind: 'indústrias' }[aba]} />
       </section>
     </>
   );

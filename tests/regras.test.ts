@@ -93,6 +93,21 @@ test('painel por supervisor só leva os pares dele', () => {
   assert.equal(porSup.S2.pares[0].rv, '2');
 });
 
+test('painéis levam as centrais: o geral todas, o do supervisor só as que mandam rateio para a equipe', () => {
+  const c1 = { cod: '1', cnpj: '91', nome: 'CENTRAL UM', rede: 'R1', lojas: ['10'] };
+  const c2 = { cod: '2', cnpj: '92', nome: 'CENTRAL DOIS', rede: 'R2', lojas: ['99'] };
+  const ps = [par('1', '10', ['A']), par('2', '11', ['A'], { sup: 'S2', supNome: 'SUP 2' })];
+  const config = cfg(['A'], [c1, c2]);
+  const obj = base('objetivo', { '91': { A: 40 }, '92': { A: 7 } });
+  const r = calcular(ps, config, null, obj);
+  const { geral, porSup } = montarPaineis(r, config, null, obj, 'agora');
+  assert.deepEqual(geral.centrais!.map((c) => c.cod), ['1', '2']);
+  assert.equal(geral.centrais![1].o, 7, 'central sem loja na carteira aparece com o próprio valor');
+  assert.equal(geral.centrais![0].cnpj, '91');
+  assert.deepEqual(porSup.S1.centrais!.map((c) => c.cod), ['1']);
+  assert.deepEqual(porSup.S2.centrais, []);
+});
+
 test('leitura de números, datas e marcas', () => {
   assert.equal(numero('1.234,56'), 1234.56);
   assert.equal(numero('-17.600000000000001'), -17.6);

@@ -63,7 +63,7 @@ export async function lerRoteiro(arquivo: Arquivo, gerente: string, onProg?: Pro
   const r = await lerTabela(arquivo, {
     ehCabecalho: (n) => COLS_ROTEIRO.every((c) => n.includes(c)),
     onCabecalho: (_t, n) => {
-      I = Object.fromEntries([...COLS_ROTEIRO, 'nm_fantasia', 'nm_cidade', 'nm_atividade'].map((c) => [c, n.indexOf(c)]));
+      I = Object.fromEntries([...COLS_ROTEIRO, 'nm_fantasia', 'nm_cidade', 'nm_atividade', 'cd_pessoa_regiao_venda'].map((c) => [c, n.indexOf(c)]));
     },
     onLinha: (v) => {
       const rv = normCod(v[I.cd_regiao_venda]);
@@ -80,7 +80,7 @@ export async function lerRoteiro(arquivo: Arquivo, gerente: string, onProg?: Pro
       const cnpj = normCnpj(orig);
       if (orig && /[^\d./\-\s]/.test(orig)) cnpjInvalidos.push({ cod, nome: v[I.nm_pessoa] || '', original: orig });
       pares.set(k, {
-        rv, prom: (v[I.nm_pessoa_regiao_venda] || '').trim(), sup, supNome: sn, ger: gerente,
+        rv, prom: (v[I.nm_pessoa_regiao_venda] || '').trim(), ...(I.cd_pessoa_regiao_venda >= 0 && normCod(v[I.cd_pessoa_regiao_venda]) ? { promCod: normCod(v[I.cd_pessoa_regiao_venda]) } : {}), sup, supNome: sn, ger: gerente,
         cod, cnpj, nome: (v[I.nm_pessoa] || '').trim(), cid: (I.nm_cidade >= 0 ? v[I.nm_cidade] : '') || '',
         ativ: (I.nm_atividade >= 0 ? v[I.nm_atividade] : '') || '', mar: marcas(v[I.marcas]),
       });
