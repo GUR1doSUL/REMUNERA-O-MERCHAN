@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { Eu, Painel as TPainel, ParCalc } from '../../shared/tipos.ts';
 import { agrupar, filtrar, FILTROS_VAZIOS, somaPar, totais, type Filtros } from '../dados.ts';
-import { baixar, brl, brlCurto, corPct, dataBr, iniciais, nomeMes, pct, pf, titulo } from '../util.ts';
+import { baixar, brl, brlCurto, corBarra, corPct, dataBr, iniciais, nomeMes, pct, pf, titulo } from '../util.ts';
 import { Carregando, Icone, Mini, Paginacao, Pill, Tabela, TagCentral, usePaginas } from '../comp.tsx';
 import { gerarXlsx } from '../xlsx.ts';
 
@@ -209,7 +209,7 @@ function Conteudo({ eu, painel, fechado }: { eu: Eu; painel: TPainel; fechado: b
           {pgBarras.itens.map((g) => (
             <button type="button" class="br" aria-pressed={f.rv === g.k} onClick={() => { set('rv', f.rv === g.k ? '' : g.k); setAba('loja'); }}>
               <span class="nm" title={g.nome}>{titulo(g.nome)}</span>
-              <span class="tr"><i style={{ width: `${(g.p / maxP) * 100}%`, background: corPct(g.p) }} /><em style={{ left: `${(100 / maxP) * 100}%` }} /></span>
+              <span class="tr"><i style={{ width: `${(g.p / maxP) * 100}%`, background: corBarra(g.p) }} /><em style={{ left: `${(100 / maxP) * 100}%` }} /></span>
               <span class="v" style={{ color: corPct(g.p) }}>{pf(g.p)}</span>
               <span class="f">{faltaTxt(g.o, g.r)}</span>
             </button>
@@ -217,7 +217,7 @@ function Conteudo({ eu, painel, fechado }: { eu: Eu; painel: TPainel; fechado: b
           {!porProm.length && <p class="muted">Nenhum promotor neste filtro.</p>}
         </div>
         <Paginacao pg={pgBarras} nome="promotores" />
-        <div class="leg"><span><i style={{ background: 'var(--ok)' }} />100% ou mais</span><span><i style={{ background: 'var(--mid)' }} />85% a 99,9%</span><span><i style={{ background: 'var(--bad)' }} />abaixo de 85%</span><span>tracejado = 100%</span></div>
+        <div class="leg"><span><i style={{ background: 'var(--ok-b)' }} />100% ou mais</span><span><i style={{ background: 'var(--mid-b)' }} />85% a 99,9%</span><span><i style={{ background: 'var(--bad-b)' }} />abaixo de 85%</span><span>tracejado = 100%</span></div>
       </section>
 
       <section class="bloco">

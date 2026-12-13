@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import type { Eu, Painel as TPainel, Pedido } from '../shared/tipos.ts';
-import { api, apiCache, ErroApi, limparCache, nomeMes, titulo } from './util.ts';
-import { Carregando, Toast } from './comp.tsx';
+import { api, apiCache, ErroApi, iniciais, limparCache, MESES, nomeMes, titulo } from './util.ts';
+import { Barras, Carregando, Toast } from './comp.tsx';
 import { Login, type Inicio } from './telas/Login.tsx';
 import { Painel } from './telas/Painel.tsx';
 import { Carteira } from './telas/Carteira.tsx';
@@ -93,9 +93,13 @@ export function App() {
   return (
     <>
       <header class="topo">
-        <div class="logo"><img src="/oniz-logo.webp" alt="Oniz Distribuidora" width="72" height="44" /><span>Merchan<small>Acompanhamento de promotores</small></span></div>
-        {painel?.mes && <span class="mes">Apuração <b>{titulo(nomeMes(painel.mes))}</b></span>}
+        <div class="logo"><img src="/oniz-logo.webp" alt="Oniz Distribuidora" width="72" height="44" /><span>Merchan<small>Acompanhamento de promotores</small></span><Barras n={8} w={96} h={32} cor="#ffffff" cor2="rgba(255,255,255,.45)" linha="rgba(31,29,28,.55)" classe="barras-topo" /></div>
+        {painel?.mes && <span class="mes"><span class="mes-longo">Apuração <b>{titulo(nomeMes(painel.mes))}</b></span><b class="mes-curto">{titulo(MESES[Number(painel.mes.slice(5, 7)) - 1].slice(0, 3))}/{painel.mes.slice(2, 4)}</b></span>}
         <div class="quem"><span>{eu.nome === papelNome ? '' : papelNome + ' '}<b>{eu.nome}</b></span><button type="button" class="sair" onClick={sair}>Sair</button></div>
+        <details class="conta">
+          <summary aria-label={`Conta de ${eu.nome}`}>{iniciais(eu.nome)}</summary>
+          <div class="conta-menu"><span class="muted">{papelNome}</span><b>{eu.nome}</b><button type="button" class="btn sec pq" onClick={sair}>Sair</button></div>
+        </details>
       </header>
       <nav class="abas" aria-label="Seções">
         {abas.map(([t, n]) => (

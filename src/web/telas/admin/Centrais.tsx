@@ -3,7 +3,7 @@ import type { Central } from '../../../shared/tipos.ts';
 import { recalcular } from '../../admin.ts';
 import { lerNoWorker } from '../../leitor.ts';
 import { brl } from '../../util.ts';
-import { aviso, Dialogo, Paginado } from '../../comp.tsx';
+import { aviso, Dialogo, Paginado, Vazio } from '../../comp.tsx';
 import type { Ctx } from './AdminArea.tsx';
 
 type Loja = { cod: string; cnpj: string; nome: string; cid: string };
@@ -63,7 +63,7 @@ export function Centrais({ ctx }: { ctx: Ctx }) {
         {mudou && <button type="button" class="btn ok" disabled={publicando} onClick={salvar}>{publicando ? 'Publicando…' : 'Salvar e recalcular'}</button>}
       </div>
       {mudou && <div class="aviso">Há mudanças não salvas nas centrais.</div>}
-      {!lista.length && <div class="vazio">Nenhuma central cadastrada. Importe da Base de clientes antiga ou cadastre uma.</div>}
+      {!lista.length && <Vazio titulo="Nenhuma central cadastrada">Importe da Base de clientes antiga ou cadastre uma.</Vazio>}
       <Paginado lista={mostrar} chave={busca} nome="centrais" render={(itens) => itens.map((c) => {
         const r = resumo.get(c.cod);
         return (

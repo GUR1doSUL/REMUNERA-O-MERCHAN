@@ -1,14 +1,14 @@
 // Componentes pequenos reaproveitados nas telas.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { corPct, pf, titulo } from './util.ts';
+import { corBarra, corPct, pf, titulo } from './util.ts';
 import type { ParCalc } from '../shared/tipos.ts';
 
 export const Pill = ({ p }: { p: number }) => (
-  <span class="pill" style={{ background: `color-mix(in srgb,${corPct(p)} 14%,transparent)`, color: corPct(p) }}>{pf(p)}</span>
+  <span class="pill" style={{ background: `color-mix(in srgb,${corBarra(p)} 18%,transparent)`, color: corPct(p) }}>{pf(p)}</span>
 );
 export const Mini = ({ p }: { p: number }) => (
-  <span class="mini"><i style={{ width: `${Math.min(p, 120) / 1.2}%`, background: corPct(p) }} /></span>
+  <span class="mini"><i style={{ width: `${Math.min(p, 120) / 1.2}%`, background: corBarra(p) }} /></span>
 );
 
 const svg = (d: ComponentChildren) => (
@@ -74,8 +74,39 @@ export function Tabela({ cab, children, classe = '' }: { cab: (string | { t: str
   );
 }
 
+/** Blocos cinza no formato da tela enquanto os dados chegam (o texto fica para leitores de tela). */
 export const Carregando = ({ texto = 'Carregando…' }: { texto?: string }) => (
-  <div class="carregando"><div style={{ width: 'min(320px,80vw)' }}><p style={{ textAlign: 'center' }}>{texto}</p><div class="progresso"><i /></div></div></div>
+  <div class="esqueleto" role="status" aria-label={texto}>
+    <span class="sk sk-titulo" /><span class="sk sk-linha" />
+    <div class="sk-hero"><span class="sk sk-big" /><div class="sk-cards"><span class="sk" /><span class="sk" /><span class="sk" /><span class="sk" /></div></div>
+    <span class="sk sk-bloco" />
+  </div>
+);
+
+/**
+ * Barras com a linha de 100%: o elemento em movimento da identidade (entrada, topo, telas vazias).
+ * Cada barra sobe e desce devagar (CSS, .barra-mov); as que passam da meta usam `cor`, as outras `cor2`.
+ */
+const ALTURAS = [0.42, 0.7, 0.55, 0.88, 0.64, 0.95, 0.5, 0.78, 1, 0.6, 0.83, 0.47];
+export function Barras({ n, w, h, cor = '#f36f32', cor2 = 'rgba(255,255,255,.22)', linha = 'rgba(255,255,255,.55)', meta = 0.62, rotulo = false, classe = '' }:
+  { n: number; w: number; h: number; cor?: string; cor2?: string; linha?: string; meta?: number; rotulo?: boolean; classe?: string }) {
+  const larg = w / (n * 1.6), gap = n > 1 ? (w - n * larg) / (n - 1) : 0, ym = h * (1 - meta);
+  return (
+    <svg class={'barras-mov ' + classe} aria-hidden="true" width={w} height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMax meet">
+      {Array.from({ length: n }, (_, i) => {
+        const a = ALTURAS[i % ALTURAS.length], b = Math.max(0.25, Math.min(1, a + (i % 2 ? 0.22 : -0.2)));
+        return <rect class="barra-mov" x={(i * (larg + gap)).toFixed(1)} y="0" width={larg.toFixed(1)} height={h} rx={Math.min(6, larg / 2).toFixed(1)}
+          fill={Math.max(a, b) >= meta ? cor : cor2} style={{ '--a': a, '--b': b, animationDelay: `${-i * 0.7}s` } as unknown as string} />;
+      })}
+      <line x1="0" x2={w} y1={ym.toFixed(0)} y2={ym.toFixed(0)} stroke={linha} stroke-width="2" stroke-dasharray="6 6" />
+      {rotulo && <text x={w} y={(ym - 8).toFixed(0)} text-anchor="end" font-size="12" font-weight="700" fill={linha}>100%</text>}
+    </svg>
+  );
+}
+
+/** Tela vazia: barras + título + texto. */
+export const Vazio = ({ titulo: t, children }: { titulo: string; children?: ComponentChildren }) => (
+  <div class="vazio vazio-ilu"><Barras n={7} w={140} h={70} cor="#f36f32" cor2="#f3d2c1" linha="#6d6f71" /><b>{t}</b>{children ? <span>{children}</span> : null}</div>
 );
 
 /** Itens por página em todas as listas longas. */

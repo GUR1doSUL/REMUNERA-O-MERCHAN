@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Eu, Painel, Pedido } from '../../shared/tipos.ts';
 import { api, dataBr, ErroApi, pf, titulo } from '../util.ts';
-import { aviso, Carregando, Paginado } from '../comp.tsx';
+import { aviso, Carregando, Paginado, Vazio } from '../comp.tsx';
 
 const NOME_STATUS = { aguardando: 'Aguardando', aprovado: 'Aprovado', recusado: 'Recusado', cancelado: 'Cancelado' };
 const NOME_TIPO = { incluir: 'Incluir loja', retirar: 'Retirar loja', transferir: 'Passar loja', industrias: 'Mudar indústrias' };
@@ -29,7 +29,7 @@ export function Pedidos({ eu, painel, mudou }: { eu: Eu; painel: Painel | null; 
           <button type="button" aria-pressed={filtro === 'aguardando'} onClick={() => setFiltro('aguardando')}>Aguardando ({lista.filter((p) => p.status === 'aguardando').length})</button>
         </div>
       </div>
-      {!mostrar.length && <div class="vazio">Nenhum pedido{filtro === 'aguardando' ? ' aguardando' : ' ainda'}. Os pedidos são feitos na aba Carteira.</div>}
+      {!mostrar.length && <Vazio titulo={`Nenhum pedido${filtro === 'aguardando' ? ' aguardando' : ' ainda'}`}>Quando você pedir para incluir, retirar ou passar uma loja na aba Carteira, o pedido aparece aqui.</Vazio>}
       <Paginado lista={mostrar} chave={filtro} nome="pedidos" render={(itens) => itens.map((p) => (
         <div class="req">
           <div>
