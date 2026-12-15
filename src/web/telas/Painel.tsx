@@ -2,7 +2,7 @@ import { useMemo, useState } from 'preact/hooks';
 import type { Eu, Painel as TPainel, ParCalc } from '../../shared/tipos.ts';
 import { agrupar, filtrar, FILTROS_VAZIOS, somaPar, totais, type Filtros } from '../dados.ts';
 import { baixar, brl, brlCurto, corBarra, corPct, dataBr, iniciais, nomeMes, pct, pf, titulo } from '../util.ts';
-import { Carregando, Icone, Mini, Paginacao, Pill, Tabela, TagCentral, usePaginas } from '../comp.tsx';
+import { Carregando, Icone, Mini, Paginacao, Pill, Tabela, TagCentral, usePaginas, EscolhaSupervisores } from '../comp.tsx';
 import { gerarXlsx } from '../xlsx.ts';
 
 type Aba = 'sup' | 'prom' | 'loja' | 'rede' | 'ind';
@@ -58,15 +58,16 @@ function Conteudo({ eu, painel, fechado }: { eu: Eu; painel: TPainel; fechado: b
   const projecao = dias && decorridos && t.o ? (t.r / decorridos) * (decorridos + dias) : 0;
   const maxP = Math.max(130, ...porProm.map((g) => g.p));
   const cidades = useMemo(() => [...new Set(painel.pares.map((p) => p.cid).filter(Boolean))].sort(), [painel]);
-  const promOpts = useMemo(() => agrupar(painel.pares.filter((p) => !f.sup || p.sup === f.sup), (p) => p.rv, (p) => p.prom).sort((a, b) => a.nome.localeCompare(b.nome)), [painel, f.sup]);
-  const supSel = painel.sups.find((s) => s.cod === f.sup);
+  const promOpts = useMemo(() => agrupar(painel.pares.filter((p) => !f.sup.length || f.sup.includes(p.sup)), (p) => p.rv, (p) => p.prom).sort((a, b) => a.nome.localeCompare(b.nome)), [painel, f.sup]);
+  const supSel = f.sup.length === 1 ? painel.sups.find((s) => s.cod === f.sup[0]) : undefined;
+  const gerSel = f.sup.length > 1 ? [...new Set(painel.sups.map((s) => s.ger))].find((g) => { const c = painel.sups.filter((s) => s.ger === g).map((s) => s.cod); return c.length === f.sup.length && c.every((x) => f.sup.includes(x)); }) : undefined;
   const pgBarras = usePaginas(porProm, JSON.stringify(f));
   const linhasAba: { k: string; o: number; r: number; p: number; xl: Celula[]; el: () => preact.JSX.Element }[] = useMemo(() => {
     const fim = (o: number, r: number, p: number): Celula[] => [round(o), round(r), gap(o, r), Math.round(p * 100) / 10000];
     if (aba === 'sup') return agrupar(cs, (p) => p.sup, (p) => p.supNome, ind).map((g) => {
       const proms = new Set(g.pares.map((p) => p.rv)).size, nl = new Set(g.pares.map((p) => p.cod)).size;
       return { k: g.k, o: g.o, r: g.r, p: g.p, xl: [num(g.k), titulo(g.nome), g.pares[0].ger, proms, nl, ...fim(g.o, g.r, g.p)], el: () => (
-        <tr class="clic" onClick={() => { set('sup', g.k); setAba('prom'); }}>
+        <tr class="clic" onClick={() => { setF((x) => ({ ...x, sup: [g.k], rv: '' })); setAba('prom'); }}>
           <td><b>{titulo(g.nome)}</b><br /><span class="muted">cód. {g.k} · {g.pares[0].ger}</span></td>
           <td>{proms} promotores · {nl} lojas</td>{celulas(g)}
         </tr>) };
@@ -94,8 +95,9 @@ function Conteudo({ eu, painel, fechado }: { eu: Eu; painel: TPainel; fechado: b
       <tr class="clic" onClick={() => set('ind', x.c)}><td><b>{x.n}</b></td><td>{x.k} lojas atendidas</td>{celulas(x)}</tr>) }));
   }, [aba, cs, porProm, ind, painel]);
   const pgTabela = usePaginas(ordenarL(linhasAba), `${aba}|${ord}|${JSON.stringify(f)}`);
-  const tituloTela = eu.papel === 'supervisor' ? 'Sua equipe' : supSel ? `Equipe de ${titulo(supSel.nome)}` : 'Todas as equipes';
-  const set = (k: keyof Filtros, v: string) => setF((x) => ({ ...x, [k]: v, ...(k === 'sup' ? { rv: '' } : {}) }));
+  const tituloTela = eu.papel === 'supervisor' ? 'Sua equipe' : supSel ? `Equipe de ${titulo(supSel.nome)}` : gerSel ? `Equipes de ${titulo(gerSel)}` : f.sup.length > 1 ? `${f.sup.length} equipes` : 'Todas as equipes';
+  const set = (k: Exclude<keyof Filtros, 'sup'>, v: string) => setF((x) => ({ ...x, [k]: v }));
+  const setSups = (v: string[]) => setF((x) => ({ ...x, sup: v, rv: '' }));
   const cab = (a: string, b: string) => [a, b, { t: 'Objetivo', n: true, ord: () => setOrd('o'), ativo: ord === 'o' }, { t: 'Realizado', n: true, ord: () => setOrd('r'), ativo: ord === 'r' }, { t: 'Atingimento', n: true, ord: () => setOrd('p'), ativo: ord === 'p' }];
   const celulas = (g: { o: number; r: number; p: number }) => <><td class="n">{brl(g.o)}</td><td class="n">{brl(g.r)}</td><td class="n"><Mini p={g.p} /><Pill p={g.p} /></td></>;
   const tags = (p: ParCalc) => (p.mar && p.mar.length ? p.mar.map((c) => <span class="tag">{nomeInd[c] || c}</span>) : <span class="tag or">Todas</span>);
@@ -110,7 +112,7 @@ function Conteudo({ eu, painel, fechado }: { eu: Eu; painel: TPainel; fechado: b
   const exportarAba = async () => {
     const c = CAB_ABA[aba];
     const linhas: Celula[][] = [[...c.cab, 'Objetivo', 'Realizado', 'Gap (objetivo − realizado)', '% Atingimento'], ...ordenarL(linhasAba).map((l) => l.xl)];
-    const filtro = [supSel ? titulo(supSel.nome) : '', f.ind ? nomeInd[f.ind] : ''].filter(Boolean).join(' - ');
+    const filtro = [supSel ? titulo(supSel.nome) : gerSel ? `Equipes ${titulo(gerSel)}` : f.sup.length > 1 ? `${f.sup.length} supervisores` : '', f.ind ? nomeInd[f.ind] : ''].filter(Boolean).join(' - ');
     baixar(`Merchan ${c.nome} ${nomeMes(painel.mes)}${filtro ? ' - ' + filtro : ''}.xlsx`, await gerarXlsx([{ nome: c.nome, linhas, larguras: [...c.larg, 14, 14, 16, 12], formatos: c.fmt + 'vvvp' }]));
   };
 
@@ -186,9 +188,7 @@ function Conteudo({ eu, painel, fechado }: { eu: Eu; painel: TPainel; fechado: b
 
       <div class="filtros">
         {eu.papel !== 'supervisor' && (
-          <label>Supervisor<select value={f.sup} onChange={(e) => set('sup', (e.target as HTMLSelectElement).value)}>
-            <option value="">Todos</option>{painel.sups.map((s) => <option value={s.cod}>{titulo(s.nome)}</option>)}
-          </select></label>
+          <EscolhaSupervisores sups={painel.sups} valor={f.sup} mudar={setSups} />
         )}
         <label>Promotor<select value={f.rv} onChange={(e) => set('rv', (e.target as HTMLSelectElement).value)}>
           <option value="">Todos</option>{promOpts.map((g) => <option value={g.k}>{titulo(g.nome)}</option>)}
@@ -200,7 +200,7 @@ function Conteudo({ eu, painel, fechado }: { eu: Eu; painel: TPainel; fechado: b
           <option value="">Todas</option>{cidades.map((c) => <option>{c}</option>)}
         </select></label>
         <label>Buscar<input type="search" placeholder="Loja, código, CNPJ ou promotor" value={f.q} onInput={(e) => set('q', (e.target as HTMLInputElement).value)} /></label>
-        {(f.sup || f.rv || f.ind || f.cid || f.q) && <button type="button" class="limpar" onClick={() => setF(FILTROS_VAZIOS)}>Limpar filtros</button>}
+        {(f.sup.length || f.rv || f.ind || f.cid || f.q) && <button type="button" class="limpar" onClick={() => setF(FILTROS_VAZIOS)}>Limpar filtros</button>}
       </div>
 
       <section class="bloco">
