@@ -168,3 +168,47 @@ export function TagCentral({ p }: { p: ParCalc }) {
   const primeiro = titulo((p.central || '').trim().split(/\s+/)[0] || '');
   return <span class="tag or" title={p.central ? `Central ${p.centralCod || ''} ${p.central}`.trim() : undefined}>recebe rateio da central {p.centralCod ? `${p.centralCod} · ` : ''}{primeiro}</span>;
 }
+
+/**
+ * Escolha de vários supervisores (gerência e admin): atalho por gerente + caixas por supervisor.
+ * Vazio = todos.
+ */
+export function EscolhaSupervisores({ sups, valor, mudar }: { sups: { cod: string; nome: string; ger: string }[]; valor: string[]; mudar: (v: string[]) => void }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const fora = (e: MouseEvent) => { if (ref.current?.open && !ref.current.contains(e.target as Node)) ref.current.open = false; };
+    document.addEventListener('click', fora);
+    return () => document.removeEventListener('click', fora);
+  }, []);
+  const gerentes = [...new Set(sups.map((s) => s.ger).filter(Boolean))].sort();
+  const sel = new Set(valor);
+  const daEquipe = (g: string) => sups.filter((s) => s.ger === g).map((s) => s.cod);
+  const ehEquipe = (g: string) => { const c = daEquipe(g); return c.length > 0 && c.length === sel.size && c.every((x) => sel.has(x)); };
+  const resumo = !valor.length ? 'Todos'
+    : gerentes.find(ehEquipe) ? `Equipe ${titulo(gerentes.find(ehEquipe)!)}`
+    : valor.length === 1 ? titulo(sups.find((s) => s.cod === valor[0])?.nome || valor[0])
+    : `${valor.length} supervisores`;
+  const alternar = (cod: string) => mudar(sel.has(cod) ? valor.filter((x) => x !== cod) : [...valor, cod]);
+  return (
+    <div class="fld-multi">
+      <span>Supervisores</span>
+      <details class="multi" ref={ref}>
+        <summary aria-label={`Supervisores: ${resumo}`}>{resumo}</summary>
+        <div class="multi-menu">
+          <div class="multi-atalhos">
+            <button type="button" class="mini-btn" aria-pressed={!valor.length} onClick={() => mudar([])}>Todos</button>
+            {gerentes.map((g) => <button type="button" class="mini-btn" aria-pressed={ehEquipe(g)} onClick={() => mudar(daEquipe(g))}>Equipe {titulo(g)}</button>)}
+          </div>
+          {gerentes.concat(sups.some((s) => !s.ger) ? [''] : []).map((g) => (
+            <div class="multi-grupo">
+              {gerentes.length > 1 && <small>{g ? `Gerente ${titulo(g)}` : 'Sem gerente'}</small>}
+              {sups.filter((s) => s.ger === g).sort((a, b) => a.nome.localeCompare(b.nome)).map((s) => (
+                <label><input type="checkbox" checked={sel.has(s.cod)} onChange={() => alternar(s.cod)} />{titulo(s.nome)}</label>
+              ))}
+            </div>
+          ))}
+        </div>
+      </details>
+    </div>
+  );
+}

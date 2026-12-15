@@ -86,6 +86,20 @@ textarea{height:auto;padding:8px 10px}
 select:hover,input:hover,textarea:hover{border-color:#c9c4be}
 @media(max-width:700px){select,input[type=text],input[type=search],input[type=password],textarea{font-size:16px;height:44px}}
 @media(max-width:600px){.filtros{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.filtros label:last-of-type{grid-column:1/-1}}
+.fld-multi{display:flex;flex-direction:column;font-size:12px;font-weight:700;color:var(--mute);gap:5px;position:relative}
+.multi>summary{list-style:none;cursor:pointer;height:40px;border:1px solid var(--line2);border-radius:var(--r);padding:0 32px 0 10px;display:flex;align-items:center;font-size:14px;font-weight:400;color:var(--ink);background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%232f2f2f' stroke-width='1.6' fill='none'/%3E%3C/svg%3E") no-repeat right 12px center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.multi>summary::-webkit-details-marker{display:none}
+.multi[open]>summary{border-color:var(--or)}
+.multi-menu{position:absolute;left:0;top:calc(100% + 4px);z-index:20;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:12px;min-width:min(320px,90vw);max-height:60vh;overflow:auto;display:flex;flex-direction:column;gap:10px;color:var(--ink)}
+.multi-atalhos{display:flex;flex-wrap:wrap;gap:6px}
+.multi-atalhos .mini-btn[aria-pressed=true]{background:var(--orc);border-color:var(--or);color:var(--or2)}
+.multi-grupo{display:flex;flex-direction:column;gap:2px}
+.multi-grupo small{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:4px 0 2px}
+.multi-grupo label,.filtros .multi-grupo label{display:flex;flex-direction:row;color:var(--ink);align-items:center;gap:8px;font-size:13px;font-weight:600;padding:6px 4px;border-radius:6px;cursor:pointer}
+.multi-grupo label:hover{background:#faf8f6}
+.multi-grupo input{width:16px;height:16px;margin:0;accent-color:var(--or2)}
+.nova-loja{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(max-width:560px){.nova-loja{grid-template-columns:minmax(0,1fr)}}
 .limpar{border:0;background:none;color:var(--or2);font-weight:700;height:40px;text-decoration:underline}
 
 /* botões */

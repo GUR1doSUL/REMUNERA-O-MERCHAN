@@ -1,6 +1,6 @@
 // Operações sobre a carteira (lista de pares promotor × loja).
 import type { DadosPedido, Par } from './tipos.ts';
-import { chavePar } from './calc.ts';
+import { chavePar, normCnpj } from './calc.ts';
 
 /** Substituir: a carteira passa a ser exatamente a do arquivo. */
 export function substituir(_atual: Par[], novo: Par[]): Par[] {
@@ -76,9 +76,18 @@ export function validarPedido(pares: Par[], d: DadosPedido): string | null {
     return null;
   };
   switch (d.tipo) {
-    case 'incluir':
+    case 'incluir': {
       if (par) return 'Esta loja já está na carteira deste promotor.';
+      if (d.loja.manual) {
+        if (!/^\d{1,12}$/.test(d.cod)) return 'Informe o código do cliente no Ephesus (só números).';
+        if (!docValido(d.loja.cnpj)) return 'CNPJ ou CPF inválido: confira os dígitos.';
+        if (d.loja.nome.trim().length < 3) return 'Informe o nome da loja.';
+        if (!d.loja.cid.trim()) return 'Informe a cidade da loja.';
+        const mesmoCod = pares.find((p) => p.cod === d.cod);
+        if (mesmoCod && normCnpj(mesmoCod.cnpj) !== normCnpj(d.loja.cnpj)) return `O código ${d.cod} já é da loja ${mesmoCod.nome}, com outro CNPJ. Confira o código.`;
+      }
       return conflito(d.mar);
+    }
     case 'retirar':
       if (!par) return 'Esta loja não está mais na carteira deste promotor.';
       if (!d.motivo?.trim()) return 'Informe o motivo da retirada.';
@@ -122,9 +131,28 @@ export function resumoPedido(pares: Par[], d: DadosPedido, nomeInd: Record<strin
   const loja = d.tipo === 'incluir' ? d.loja.nome : pares.find((p) => p.cod === d.cod)?.nome || `cliente ${d.cod}`;
   const inds = (m: string[] | null) => (m && m.length ? m.map((c) => nomeInd[c] || c).join(', ') : 'todas as indústrias');
   switch (d.tipo) {
-    case 'incluir': return `Incluir ${loja} (${d.cod}) para ${prom(d.rv)} · ${inds(d.mar)}`;
+    case 'incluir': return `Incluir ${loja} (${d.cod}${d.loja.manual ? ` · CNPJ ${d.loja.cnpj} · ${d.loja.cid} · loja nova cadastrada à mão` : ''}) para ${prom(d.rv)} · ${inds(d.mar)}`;
     case 'retirar': return `Retirar ${loja} (${d.cod}) de ${prom(d.rv)} · motivo: ${d.motivo}`;
     case 'transferir': return `${loja} (${d.cod}): de ${prom(d.rv)} para ${prom(d.para)}`;
     case 'industrias': return `${loja} (${d.cod}) com ${prom(d.rv)}: passa a atender ${inds(d.mar)}`;
   }
+}
+
+/** CNPJ (14) ou CPF (11) com dígitos verificadores certos; aceita sem os zeros à esquerda. */
+export function docValido(v: string): boolean {
+  const d = String(v || '').replace(/\D/g, '');
+  if (!d || d.length > 14) return false;
+  const dv = (base: string, pesos: number[]) => { const s = pesos.reduce((a, p, i) => a + p * Number(base[i]), 0) % 11; return s < 2 ? 0 : 11 - s; };
+  const cnpj = d.padStart(14, '0');
+  if (!/^(\d)\1{13}$/.test(cnpj)) {
+    const p1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2], p2 = [6, ...p1];
+    if (dv(cnpj, p1) === Number(cnpj[12]) && dv(cnpj, p2) === Number(cnpj[13])) return true;
+  }
+  if (d.length <= 11) {
+    const cpf = d.padStart(11, '0');
+    if (/^(\d)\1{10}$/.test(cpf)) return false;
+    const q = [10, 9, 8, 7, 6, 5, 4, 3, 2];
+    return dv(cpf, q) === Number(cpf[9]) && dv(cpf, [11, ...q]) === Number(cpf[10]);
+  }
+  return false;
 }

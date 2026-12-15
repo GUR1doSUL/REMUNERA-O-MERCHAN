@@ -107,7 +107,7 @@ export type Painel = {
 export type TipoPedido = 'incluir' | 'retirar' | 'transferir' | 'industrias';
 
 export type DadosPedido =
-  | { tipo: 'incluir'; rv: string; cod: string; mar: string[] | null; loja: { cnpj: string; nome: string; cid: string; ativ?: string } }
+  | { tipo: 'incluir'; rv: string; cod: string; mar: string[] | null; loja: { cnpj: string; nome: string; cid: string; ativ?: string; manual?: true } }
   | { tipo: 'retirar'; rv: string; cod: string; motivo: string }
   | { tipo: 'transferir'; rv: string; cod: string; para: string }
   | { tipo: 'industrias'; rv: string; cod: string; mar: string[] | null };

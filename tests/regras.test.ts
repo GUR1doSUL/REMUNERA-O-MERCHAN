@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calcular, configPadrao, efetivas, montarPaineis, totalO, totalR } from '../src/shared/calc.ts';
-import { aplicarPedido, comparar, mesclar, substituir, validarPedido } from '../src/shared/carteira.ts';
+import { aplicarPedido, comparar, docValido, mesclar, substituir, validarPedido } from '../src/shared/carteira.ts';
 import { data, marcas, numero } from '../src/shared/leitor/bases.ts';
 import type { BaseValores, Config, Par } from '../src/shared/tipos.ts';
 
@@ -124,4 +124,25 @@ test('ano do objetivo pelo nome do mês fica perto de hoje (virada do ano)', asy
   assert.equal(anoDoMes(0, '', new Date(2026, 11, 20)), 2027);  // janeiro subido em dezembro
   assert.equal(anoDoMes(11, '', new Date(2027, 0, 3)), 2026);   // dezembro subido em janeiro
   assert.equal(anoDoMes(10, '', new Date(2026, 11, 12)), 2026); // novembro subido em dezembro
+});
+
+test('loja nova cadastrada à mão: confere código, CNPJ/CPF, nome e cidade', () => {
+  assert.ok(docValido('11222333000181'), 'CNPJ válido');
+  assert.ok(docValido('04252011000110'), 'CNPJ válido com zero à esquerda');
+  assert.ok(docValido('4252011000110'), 'mesmo CNPJ sem o zero (como a base guarda)');
+  assert.ok(docValido('52998224725'), 'CPF válido');
+  assert.equal(docValido('11222333000180'), false);
+  assert.equal(docValido('11111111111'), false);
+  const ps = [par('1', '10', ['A'])];
+  const nova = (o: Partial<{ cod: string; cnpj: string; nome: string; cid: string }>) => ({ tipo: 'incluir' as const, rv: '1', cod: o.cod ?? '999', mar: null,
+    loja: { cnpj: o.cnpj ?? '11222333000181', nome: o.nome ?? 'MERCADO NOVO', cid: o.cid ?? 'CANOAS', manual: true as const } });
+  assert.equal(validarPedido(ps, nova({})), null);
+  assert.match(validarPedido(ps, nova({ cod: 'abc' }))!, /código do cliente/);
+  assert.match(validarPedido(ps, nova({ cnpj: '123' }))!, /CNPJ ou CPF inválido/);
+  assert.match(validarPedido(ps, nova({ nome: '' }))!, /nome da loja/);
+  assert.match(validarPedido(ps, nova({ cid: ' ' }))!, /cidade/);
+  assert.match(validarPedido(ps, nova({ cod: '10' }))!, /já está na carteira|já é da loja/);
+  const depois = aplicarPedido(ps, nova({}));
+  assert.equal(depois.length, 2);
+  assert.equal(depois.find((p) => p.cod === '999')!.cnpj, '11222333000181');
 });

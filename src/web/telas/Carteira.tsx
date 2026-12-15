@@ -3,7 +3,7 @@ import type { DadosPedido, Eu, ItemCatalogo, Painel, ParCalc } from '../../share
 import { resumoPedido, validarPedido } from '../../shared/carteira.ts';
 import { agrupar, estimarPedido, somaPar } from '../dados.ts';
 import { api, apiCache, ErroApi, pf, titulo } from '../util.ts';
-import { aviso, Carregando, Dialogo, Paginacao, Pill, Tabela, TagCentral, usePaginas, Vazio } from '../comp.tsx';
+import { aviso, Carregando, Dialogo, Paginacao, Pill, Tabela, TagCentral, usePaginas, Vazio, EscolhaSupervisores } from '../comp.tsx';
 
 type Acao = { tipo: 'incluir' } | { tipo: 'retirar' | 'transferir' | 'industrias'; par: ParCalc } | null;
 
@@ -14,7 +14,7 @@ export function Carteira({ eu, painel, erro }: { eu: Eu; painel: Painel | null; 
 }
 
 function Conteudo({ eu, painel }: { eu: Eu; painel: Painel }) {
-  const [sup, setSup] = useState('');
+  const [sup, setSup] = useState<string[]>([]);
   const [rv, setRv] = useState('');
   const [q, setQ] = useState('');
   const [qp, setQp] = useState('');
@@ -27,11 +27,11 @@ function Conteudo({ eu, painel }: { eu: Eu; painel: Painel }) {
       setAbertos(new Set(r.pedidos.filter((p) => p.status === 'aguardando').map((p) => String(p.dados.cod))))).catch(() => {});
   }, [acao]);
 
-  const proms = useMemo(() => agrupar(painel.pares.filter((p) => !sup || p.sup === sup), (p) => p.rv, (p) => p.prom).sort((a, b) => a.nome.localeCompare(b.nome)), [painel, sup]);
+  const proms = useMemo(() => agrupar(painel.pares.filter((p) => !sup.length || sup.includes(p.sup)), (p) => p.rv, (p) => p.prom).sort((a, b) => a.nome.localeCompare(b.nome)), [painel, sup]);
   const atual = proms.find((g) => g.k === rv) || proms[0];
   const qpn = qp.trim().toLowerCase();
   const promsVis = qpn ? proms.filter((g) => g.nome.toLowerCase().includes(qpn) || g.k.includes(qpn)) : proms;
-  const pgProms = usePaginas(promsVis, sup + '|' + qpn);
+  const pgProms = usePaginas(promsVis, sup.join(',') + '|' + qpn);
   const lojas = atual ? atual.pares.filter((p) => !q || p.nome.toLowerCase().includes(q.toLowerCase()) || p.cod.includes(q)).sort((a, b) => a.nome.localeCompare(b.nome)) : [];
   const pgLojas = usePaginas(lojas, (atual?.k || '') + '|' + q);
   if (!atual) return <Vazio titulo="Nenhum promotor na carteira ainda">A carteira aparece aqui depois que o roteiro for publicado.</Vazio>;
@@ -43,9 +43,7 @@ function Conteudo({ eu, painel }: { eu: Eu; painel: Painel }) {
       </div>
       {eu.papel !== 'supervisor' && (
         <div class="filtros" style={{ marginTop: 0 }}>
-          <label>Supervisor<select value={sup} onChange={(e) => { setSup((e.target as HTMLSelectElement).value); setRv(''); }}>
-            <option value="">Todos</option>{painel.sups.map((s) => <option value={s.cod}>{titulo(s.nome)}</option>)}
-          </select></label>
+          <EscolhaSupervisores sups={painel.sups} valor={sup} mudar={(v) => { setSup(v); setRv(''); }} />
         </div>
       )}
       <div class="grid2">
@@ -107,6 +105,9 @@ function FormPedido({ eu, painel, rv, acao, fechar, abertos }: { eu: Eu; painel:
   const [busca, setBusca] = useState('');
   const [catalogo, setCatalogo] = useState<ItemCatalogo[] | null>(null);
   const [loja, setLoja] = useState<ItemCatalogo | null>(null);
+  const [nova, setNova] = useState(false);
+  const [nv, setNv] = useState({ cod: '', cnpj: '', nome: '', cid: '' });
+  const campoNova = (k: keyof typeof nv) => (e: Event) => setNv((x) => ({ ...x, [k]: (e.target as HTMLInputElement).value }));
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
 
@@ -116,7 +117,10 @@ function FormPedido({ eu, painel, rv, acao, fechar, abertos }: { eu: Eu; painel:
   }, []);
 
   const outrosNaLoja = (cod: string) => painel.pares.filter((p) => p.cod === cod && p.rv !== rv);
-  const codLoja = par?.cod || loja?.cod || '';
+  const lojaNova: ItemCatalogo | null = nova && (nv.cod || nv.cnpj || nv.nome)
+    ? { cod: nv.cod.replace(/\D/g, '').replace(/^0+(?=\d)/, ''), cnpj: nv.cnpj.replace(/\D/g, '').replace(/^0+/, ''), nome: nv.nome.trim().toUpperCase(), cid: nv.cid.trim().toUpperCase() } : null;
+  const escolhida = nova ? lojaNova : loja;
+  const codLoja = par?.cod || escolhida?.cod || '';
   const bloqueadas = new Set(outrosNaLoja(codLoja).flatMap((p) => p.mar || []));
   const destinos = useMemo(() => agrupar(painel.pares.filter((p) => p.sup === sup && p.rv !== rv), (p) => p.rv, (p) => p.prom).sort((a, b) => a.nome.localeCompare(b.nome)), [painel, sup, rv]);
 
@@ -138,12 +142,14 @@ function FormPedido({ eu, painel, rv, acao, fechar, abertos }: { eu: Eu; painel:
 
   const marFinal = mar.length ? mar : null;
   const dados: DadosPedido | null = acao.tipo === 'incluir'
-    ? (loja ? { tipo: 'incluir', rv, cod: loja.cod, mar: marFinal, loja: { cnpj: loja.cnpj, nome: loja.nome, cid: loja.cid } } : null)
+    ? (escolhida ? { tipo: 'incluir', rv, cod: escolhida.cod, mar: marFinal, loja: { cnpj: escolhida.cnpj, nome: escolhida.nome, cid: escolhida.cid, ...(nova ? { manual: true as const } : {}) } } : null)
     : acao.tipo === 'retirar' ? { tipo: 'retirar', rv, cod: par!.cod, motivo: motivo === 'Outro' ? outro.trim() : motivo }
     : acao.tipo === 'transferir' ? (para ? { tipo: 'transferir', rv, cod: par!.cod, para } : null)
     : { tipo: 'industrias', rv, cod: par!.cod, mar: marFinal };
 
-  const problema = dados ? validarPedido(painel.pares, dados) || (abertos.has(dados.cod) ? 'Já existe um pedido aguardando para esta loja.' : null) : null;
+  // loja nova: o código não pode ser de um cliente que já está na busca (aí é só escolher na lista)
+  const jaExiste = nova && lojaNova?.cod ? (catalogo || []).find((c) => c.cod === lojaNova.cod) || painel.pares.find((p) => p.cod === lojaNova.cod) : null;
+  const problema = dados ? (jaExiste ? `O código ${lojaNova!.cod} já existe: ${jaExiste.nome}. Use a busca acima para escolher essa loja.` : null) || validarPedido(painel.pares, dados) || (abertos.has(dados.cod) ? 'Já existe um pedido aguardando para esta loja.' : null) : null;
   const est = dados && !problema ? estimarPedido(painel, dados, sup) : null;
 
   const enviar = async (e: Event) => {
@@ -173,15 +179,27 @@ function FormPedido({ eu, painel, rv, acao, fechar, abertos }: { eu: Eu; painel:
     <form onSubmit={enviar} style={{ display: 'contents' }}>
       {acao.tipo === 'incluir' && <>
         <h2>Incluir loja para {titulo(promNome)}</h2>
-        <label class="fld">Buscar loja<input type="search" autoFocus placeholder="Nome, código do cliente ou CNPJ" value={busca} onInput={(e) => { setBusca((e.target as HTMLInputElement).value); setLoja(null); }} /></label>
-        {busca.trim().length >= 2 && (
-          <div class="res">
-            {catalogo === null && <p class="nota" style={{ padding: '10px' }}>Carregando lista de clientes…</p>}
-            {resultados.map((c) => <button type="button" aria-pressed={loja?.cod === c.cod} onClick={() => setLoja(c)}>{c.nome} <span class="muted">· {c.cod} · {c.cid}</span></button>)}
-            {catalogo !== null && !resultados.length && <p class="nota" style={{ padding: '10px' }}>Nenhuma loja encontrada.</p>}
+        {!nova && <>
+          <label class="fld">Buscar loja<input type="search" autoFocus placeholder="Nome, código do cliente ou CNPJ" value={busca} onInput={(e) => { setBusca((e.target as HTMLInputElement).value); setLoja(null); }} /></label>
+          {busca.trim().length >= 2 && (
+            <div class="res">
+              {catalogo === null && <p class="nota" style={{ padding: '10px' }}>Carregando lista de clientes…</p>}
+              {resultados.map((c) => <button type="button" aria-pressed={loja?.cod === c.cod} onClick={() => setLoja(c)}>{c.nome} <span class="muted">· {c.cod} · {c.cid}</span></button>)}
+              {catalogo !== null && !resultados.length && <p class="nota" style={{ padding: '10px' }}>Nenhuma loja encontrada.</p>}
+            </div>
+          )}
+          <p class="nota" style={{ margin: 0 }}>A loja não aparece porque ainda não tem venda, objetivo nem roteiro? <button type="button" class="mini-btn" onClick={() => { setNova(true); setLoja(null); }}>Cadastrar loja nova</button></p>
+        </>}
+        {nova && <>
+          <div class="aviso" style={{ margin: 0 }}>Loja nova, cadastrada à mão. Os números dela entram quando ela aparecer nas bases de vendas e objetivo (pelo CNPJ). <button type="button" class="mini-btn" onClick={() => { setNova(false); setNv({ cod: '', cnpj: '', nome: '', cid: '' }); }}>Voltar para a busca</button></div>
+          <div class="nova-loja">
+            <label class="fld">Código do cliente no Ephesus<input type="text" inputMode="numeric" autoFocus placeholder="ex.: 412345" value={nv.cod} onInput={campoNova('cod')} /></label>
+            <label class="fld">CNPJ ou CPF<input type="text" inputMode="numeric" placeholder="só números" value={nv.cnpj} onInput={campoNova('cnpj')} /></label>
+            <label class="fld">Nome da loja<input type="text" placeholder="Razão social ou nome fantasia" value={nv.nome} onInput={campoNova('nome')} /></label>
+            <label class="fld">Cidade<input type="text" placeholder="ex.: Canoas" value={nv.cid} onInput={campoNova('cid')} /></label>
           </div>
-        )}
-        {loja && seletorInds}
+        </>}
+        {escolhida && seletorInds}
       </>}
       {acao.tipo === 'retirar' && <>
         <h2>Retirar loja</h2>

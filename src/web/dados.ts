@@ -2,8 +2,9 @@
 import type { DadosPedido, Painel, ParCalc } from '../shared/tipos.ts';
 import { pct } from './util.ts';
 
-export type Filtros = { sup: string; rv: string; ind: string; cid: string; q: string };
-export const FILTROS_VAZIOS: Filtros = { sup: '', rv: '', ind: '', cid: '', q: '' };
+/** sup: códigos dos supervisores escolhidos (vazio = todos). */
+export type Filtros = { sup: string[]; rv: string; ind: string; cid: string; q: string };
+export const FILTROS_VAZIOS: Filtros = { sup: [], rv: '', ind: '', cid: '', q: '' };
 
 export const somaPar = (p: ParCalc, ind?: string) => {
   if (ind) return { o: p.o[ind] || 0, r: p.r[ind] || 0 };
@@ -18,7 +19,7 @@ const sem = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCas
 export function filtrar(pares: ParCalc[], f: Filtros) {
   const q = sem(f.q.trim());
   return pares.filter((p) => {
-    if (f.sup && p.sup !== f.sup) return false;
+    if (f.sup.length && !f.sup.includes(p.sup)) return false;
     if (f.rv && p.rv !== f.rv) return false;
     if (f.cid && p.cid !== f.cid) return false;
     if (f.ind && !p.eff.includes(f.ind)) return false;
